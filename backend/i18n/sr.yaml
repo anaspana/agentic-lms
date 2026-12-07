@@ -1,0 +1,33 @@
+# Serbian messages for every code the API returns.
+# {field} and {type} are filled in by the front from the error's extra data.
+
+# application
+NOT_AUTHENTICATED: Niste prijavljeni.
+INVALID_CREDENTIALS: Pogrešan email ili lozinka.
+COURSE_NOT_FOUND: Kurs ne postoji.
+INVALID_ACTOR: Izvršilac mora biti korisnik ili agent.
+UNKNOWN_FORM: Nepoznata forma.
+FORM_NOT_FOR_ROLE: Ova forma nije dostupna za vašu ulogu.
+MISSING_FIELD: "Nedostaje polje: {field}."
+INVALID_FIELD_TYPE: "Polje {field} mora biti tipa {type}."
+UNKNOWN_ACTIVITY: Nepoznata aktivnost.
+ACTIVITY_NOT_FOR_ROLE: Ova aktivnost nije dostupna za vašu ulogu.
+LANGUAGE_NOT_SUPPORTED: Traženi jezik nije podržan.
+
+# process model: failed preconditions
+OBJECT_NOT_FOUND: Objekat ne postoji.
+NOT_ENROLLED: Niste upisani na kurs.
+ALREADY_ENROLLED: Već ste upisani na ovaj kurs.
+DEADLINE_PASSED: Rok za predaju je istekao.
+ALREADY_SUBMITTED: Zadatak je već predat.
+GRADE_NOT_POSTED: Ocena još nije objavljena.
+NOT_COURSE_TEACHER: Niste nastavnik ovog kursa.
+ASSIGNMENT_NOT_IN_COURSE: Zadatak ne pripada ovom kursu.
+NOT_SUBMITTED_BY_STUDENT: Student nije predao zadatak.
+
+# process model: recommendation reasons
+UNREAD_ANNOUNCEMENT: Postoji nepročitano obaveštenje.
+NEW_MATERIAL: Nastavnik je objavio materijal koji niste preuzeli.
+OPEN_ASSIGNMENT: Imate otvoren zadatak sa rokom koji ističe.
+NEW_GRADE: Objavljena je ocena koju niste pogledali.
+NOTHING_PENDING: Nema ništa novo, sve je ažurno.
