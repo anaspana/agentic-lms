@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .codes import MESSAGES, Code, check_messages
 from .db import Base, engine, get_db
 from .forms import FORMS, FormError, execute_form
 from .models import (
@@ -22,6 +23,7 @@ from .models import (
 from .process_model import MODEL, build_state, recommend_next
 
 Base.metadata.create_all(engine)
+check_messages(MODEL)
 
 app = FastAPI(title="Agentski LMS")
 app.add_middleware(
@@ -43,7 +45,7 @@ def current_user(
     token = creds.credentials if creds else ""
     user = db.execute(select(User).where(User.token == token)).scalar_one_or_none() if token else None
     if user is None:
-        raise HTTPException(401, "Neprijavljen korisnik.")
+        raise HTTPException(401, {"code": Code.NOT_AUTHENTICATED})
     return user
 
 class LoginIn(BaseModel):
@@ -55,7 +57,7 @@ class LoginIn(BaseModel):
 def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.execute(select(User).where(User.email == body.email)).scalar_one_or_none()
     if user is None or user.password != body.password:
-        raise HTTPException(401, "Pogrešan email ili lozinka.")
+        raise HTTPException(401, {"code": Code.INVALID_CREDENTIALS})
     user.token = secrets.token_hex(16)
     db.commit()
     return {"token": user.token, "user": {"id": user.id, "name": user.name, "role": user.role}}
@@ -79,7 +81,7 @@ def courses(user: User = Depends(current_user), db: Session = Depends(get_db)):
 def course_detail(course_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(Course, course_id)
     if c is None:
-        raise HTTPException(404, "Kurs ne postoji.")
+        raise HTTPException(404, {"code": Code.COURSE_NOT_FOUND})
     st = build_state(db, user.id, course_id)
     out = {"id": c.id, "title": c.title, "enrolled": st.enrolled}
     if st.enrolled or user.id == c.teacher_id:
@@ -118,6 +120,14 @@ def process_model():
     return MODEL
 
 
+@app.get("/api/messages")
+def messages(lang: str = "sr"):
+    """Code -> message for one language, so the front can show codes as text."""
+    if lang not in MESSAGES:
+        raise HTTPException(404, {"code": Code.LANGUAGE_NOT_SUPPORTED, "available": sorted(MESSAGES)})
+    return MESSAGES[lang]
+
+
 class FormIn(BaseModel):
     params: dict = {}
     actor: str = "user"  # "user" | "agent"
@@ -126,11 +136,11 @@ class FormIn(BaseModel):
 @app.post("/api/forms/{name}")
 def submit_form(name: str, body: FormIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if body.actor not in ("user", "agent"):
-        raise HTTPException(422, "actor mora biti 'user' ili 'agent'.")
+        raise HTTPException(422, {"code": Code.INVALID_ACTOR})
     try:
         return {"ok": True, "result": execute_form(db, user, name, body.params, actor=body.actor)}
     except FormError as e:
-        raise HTTPException(e.status, e.message)
+        raise HTTPException(e.status, e.detail())
 
 
 @app.get("/api/courses/{course_id}/state")

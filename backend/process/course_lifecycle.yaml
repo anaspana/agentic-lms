@@ -6,7 +6,8 @@
 # app/process_model.py (CONDITIONS). The order in `requires` matters: checks run
 # top to bottom and the first one that fails is reported.
 #
-# User-facing texts (fail, reason) are in Serbian, everything else in English.
+# Errors and reasons are codes, not text. The front shows them in the user's
+# language using backend/i18n/<lang>.yaml.
 
 process: course_lifecycle
 version: 1
@@ -29,34 +30,34 @@ state:
 conditions:
   course_exists:
     description: The course exists.
-    fail: Kurs ne postoji.
+    error: COURSE_NOT_FOUND
   object_exists:
     description: The object the activity works on exists.
-    fail: Objekat ne postoji.
+    error: OBJECT_NOT_FOUND
   enrolled:
     description: Student is enrolled in the course.
-    fail: Prvo se upiši na kurs.
+    error: NOT_ENROLLED
   not_enrolled:
     description: Student is not enrolled in the course yet.
-    fail: Već si upisan na ovaj kurs.
+    error: ALREADY_ENROLLED
   deadline_open:
     description: The assignment deadline has not passed.
-    fail: Rok za predaju je istekao.
+    error: DEADLINE_PASSED
   not_submitted:
     description: Student has not submitted this assignment yet.
-    fail: Zadatak je već predat.
+    error: ALREADY_SUBMITTED
   grade_exists:
     description: A grade for this assignment has been posted for the student.
-    fail: Ocena još nije objavljena.
+    error: GRADE_NOT_POSTED
   is_course_teacher:
     description: The user teaches this course.
-    fail: Nisi nastavnik ovog kursa.
+    error: NOT_COURSE_TEACHER
   assignment_in_course:
     description: The assignment belongs to this course.
-    fail: Zadatak ne pripada ovom kursu.
+    error: ASSIGNMENT_NOT_IN_COURSE
   student_submitted:
     description: The student has submitted the assignment.
-    fail: Student nije predao zadatak.
+    error: NOT_SUBMITTED_BY_STUDENT
 
 activities:
   enroll_course:
@@ -121,18 +122,18 @@ activities:
 recommendation:
   - activity: enroll_course
     unless: enrolled
-    reason: Nisi upisan na kurs.
+    reason: NOT_ENROLLED
   - activity: read_announcement
     pick_from: unread_announcements
-    reason: Postoji nepročitano obaveštenje.
+    reason: UNREAD_ANNOUNCEMENT
   - activity: download_material
     pick_from: pending_materials
-    reason: Nastavnik je objavio materijal koji nisi preuzela.
+    reason: NEW_MATERIAL
   - activity: submit_assignment
     pick_from: open_assignments
-    reason: Imaš otvoren zadatak sa rokom koji ističe.
+    reason: OPEN_ASSIGNMENT
   - activity: view_grade
     pick_from: unviewed_grades
-    reason: Objavljena je ocena koju nisi pogledala.
+    reason: NEW_GRADE
 
-idle_reason: Nema ništa novo, sve je ažurno.
+idle_reason: NOTHING_PENDING
