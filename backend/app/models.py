@@ -55,6 +55,7 @@ class Assignment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), index=True)
     title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
     due_at: Mapped[datetime] = mapped_column(DateTime)
     posted_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
