@@ -8,12 +8,14 @@ A prototype Learning Management System in which an AI agent recommends and, with
 - `backend/process/course_lifecycle.yaml` – **the process model itself**, in a declarative form
 - `backend/app/process_model.py` – process engine: loads the model, derives state from the event log, checks conditions, baseline recommendation
 - `backend/app/forms.py` – **form registry**: one form description = validation + MCP tool + instructions for front-end automation
+- `backend/app/codes.py` – codes the API returns instead of text (errors and recommendation reasons)
+- `backend/i18n/sr.yaml` – Serbian message for every code
 - `backend/app/main.py` – FastAPI app (login, courses, forms, event log, recommendation)
 - `backend/app/seed.py` – demo data
 - `backend/evaluation/` – scenario generator, labeled dev/test sets (`data/`) and the evaluation runner
 - `backend/tests/` – end-to-end flow, process model and evaluation tests
 - `docs/evaluation.md` – how the dataset is built, metrics and baseline results
-- `docs/DNEVNIK.md` – weekly project journal (in Serbian)
+- `docs/dnevnik.md` – weekly project journal (in Serbian)
 
 ## Running
 
@@ -40,6 +42,10 @@ For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and
 | `GET /api/courses/{id}/state` | derived state of the student in a course |
 | `GET /api/courses/{id}/next` | recommendation (currently the baseline rule, later the LLM agent) |
 | `GET /api/events` | the user's event log |
+| `GET /api/messages?lang=sr` | message for every code, used by the front to show codes as text |
+
+Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data where a message needs it
+(e.g. `{"code": "MISSING_FIELD", "field": "course_id"}`). Recommendations carry a `reason` code.
 
 ## Next steps
 
