@@ -97,7 +97,7 @@ def test_deadline_passed_blocks_submission():
     do(ana, "enroll_course", {"course_id": 1})
     r = do(ana, "submit_assignment", {"assignment_id": late_id})
     assert r.status_code == 409
-    assert r.json()["detail"] == MODEL["conditions"]["deadline_open"]["fail"]
+    assert r.json()["detail"] == {"code": "DEADLINE_PASSED"}
 
 
 def test_teacher_cannot_grade_assignment_from_another_course():
@@ -115,7 +115,7 @@ def test_teacher_cannot_grade_assignment_from_another_course():
     r = do(teacher, "post_grade", {"course_id": other, "assignment_id": 1,
                                    "student_id": sid, "value": 8})
     assert r.status_code == 409
-    assert r.json()["detail"] == MODEL["conditions"]["assignment_in_course"]["fail"]
+    assert r.json()["detail"] == {"code": "ASSIGNMENT_NOT_IN_COURSE"}
 
 
 def test_student_cannot_use_teacher_form():

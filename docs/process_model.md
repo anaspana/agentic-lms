@@ -24,6 +24,39 @@ if it refers to a condition, object or state that does not exist.
 The model is also served as JSON at `GET /api/process`, so the agent can read the same description the
 backend enforces.
 
+## Codes instead of text
+
+The model contains no sentences for the user. Every failed condition has an `error` code and every
+recommendation rule a `reason` code, for example:
+
+```yaml
+deadline_open:
+  description: The assignment deadline has not passed.
+  error: DEADLINE_PASSED
+```
+
+The API returns only the code (`{"detail": {"code": "DEADLINE_PASSED"}}`, `"reason": "NEW_MATERIAL"`).
+The text for each code is in `backend/i18n/<lang>.yaml` and is served at `GET /api/messages?lang=sr`.
+This keeps the model independent of language, and lets the agent and the evaluation compare codes
+instead of sentences. At startup the backend checks that every code has the form `UPPER_SNAKE_CASE`
+and has a message in every language file.
+
+| Condition | Error code |
+|---|---|
+| `course_exists` | `COURSE_NOT_FOUND` |
+| `object_exists` | `OBJECT_NOT_FOUND` |
+| `enrolled` | `NOT_ENROLLED` |
+| `not_enrolled` | `ALREADY_ENROLLED` |
+| `deadline_open` | `DEADLINE_PASSED` |
+| `not_submitted` | `ALREADY_SUBMITTED` |
+| `grade_exists` | `GRADE_NOT_POSTED` |
+| `is_course_teacher` | `NOT_COURSE_TEACHER` |
+| `assignment_in_course` | `ASSIGNMENT_NOT_IN_COURSE` |
+| `student_submitted` | `NOT_SUBMITTED_BY_STUDENT` |
+
+Codes the application raises itself (not logged in, unknown form, missing field...) are listed in
+`backend/app/codes.py`.
+
 ## Activities (actions)
 
 | Activity             | Actor   | Changes state | Preconditions (in order)                                         |

@@ -21,6 +21,7 @@ from .models import (
     Material,
     Submission,
 )
+from .codes import Code
 from .process_model import MODEL, check_allowed
 
 
@@ -176,8 +177,13 @@ if _out_of_sync:
 
 
 class FormError(Exception):
-    def __init__(self, status: int, message: str):
-        self.status, self.message = status, message
+    """An action that could not run: HTTP status, code, and extra data for the message."""
+
+    def __init__(self, status: int, code: str, **extra):
+        self.status, self.code, self.extra = status, code, extra
+
+    def detail(self) -> dict:
+        return {"code": self.code, **self.extra}
 
 
 def _coerce(spec: FormSpec, params: dict) -> dict:
@@ -185,13 +191,13 @@ def _coerce(spec: FormSpec, params: dict) -> dict:
     for f in spec.fields:
         if f.name not in params or params[f.name] is None:
             if f.required:
-                raise FormError(422, f"Nedostaje polje: {f.name}")
+                raise FormError(422, Code.MISSING_FIELD, field=f.name)
             continue
         v = params[f.name]
         try:
             out[f.name] = int(v) if f.type == "integer" else str(v)
         except (TypeError, ValueError):
-            raise FormError(422, f"Polje {f.name} mora biti tipa {f.type}")
+            raise FormError(422, Code.INVALID_FIELD_TYPE, field=f.name, type=f.type)
     return out
 
 
@@ -200,13 +206,13 @@ def execute_form(db: Session, user, name: str, params: dict, actor: str = "user"
     handler -> event log entry. Used by both the UI (actor=user) and the agent (actor=agent)."""
     spec = FORMS.get(name)
     if spec is None:
-        raise FormError(404, "Nepoznata forma.")
+        raise FormError(404, Code.UNKNOWN_FORM)
     if spec.role != user.role:
-        raise FormError(403, "Forma nije dostupna za tvoju ulogu.")
+        raise FormError(403, Code.FORM_NOT_FOR_ROLE)
     p = _coerce(spec, params)
-    ok, reason = check_allowed(db, name, user, p)
+    ok, code = check_allowed(db, name, user, p)
     if not ok:
-        raise FormError(409, reason)
+        raise FormError(409, code)
     out = spec.handler(db, user, p)
     db.add(Event(user_id=user.id, actor=actor, activity=name, course_id=out["course_id"],
                  object_type=out["object_type"], object_id=out["object_id"], ts=utcnow(),

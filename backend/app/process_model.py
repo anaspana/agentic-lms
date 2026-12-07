@@ -11,6 +11,7 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .codes import CODE_FORMAT, Code
 from .db import utcnow
 from .models import (
     Announcement,
@@ -173,9 +174,11 @@ def validate_model(m: dict) -> None:
     state_fields = {f.name for f in fields(StudentState)} - {"user_id", "course_id"}
     if set(m["state"]) != state_fields:
         errors.append(f"state must list exactly {sorted(state_fields)}")
-    for name in m["conditions"]:
+    for name, cond in m["conditions"].items():
         if name not in CONDITIONS:
             errors.append(f"condition '{name}' has no implementation")
+        if not CODE_FORMAT.match(str(cond.get("error", ""))):
+            errors.append(f"condition '{name}': error must be a code like DEADLINE_PASSED")
     for name, a in m["activities"].items():
         if a.get("actor") not in ("student", "teacher"):
             errors.append(f"activity '{name}': unknown actor '{a.get('actor')}'")
@@ -194,6 +197,11 @@ def validate_model(m: dict) -> None:
             errors.append(f"recommendation #{i + 1}: unknown state '{key}'")
         if "unless" in rule and act["object"] != "course":
             errors.append(f"recommendation #{i + 1}: 'unless' only works for course activities")
+    for i, rule in enumerate(m["recommendation"]):
+        if not CODE_FORMAT.match(str(rule.get("reason", ""))):
+            errors.append(f"recommendation #{i + 1}: reason must be a code like NEW_MATERIAL")
+    if not CODE_FORMAT.match(str(m.get("idle_reason", ""))):
+        errors.append("idle_reason must be a code like NOTHING_PENDING")
     if errors:
         raise ValueError("Invalid process model:\n  " + "\n  ".join(errors))
 
@@ -210,18 +218,18 @@ MODEL = load_model()
 
 # ---- what the rest of the app uses ----
 
-def check_allowed(db: Session, activity: str, user, params: dict, model: dict = MODEL) -> tuple[bool, str]:
-    """Runs the activity's preconditions from the model. Returns (ok, message)."""
+def check_allowed(db: Session, activity: str, user, params: dict, model: dict = MODEL) -> tuple[bool, str | None]:
+    """Runs the activity's preconditions from the model. Returns (ok, error code)."""
     spec = model["activities"].get(activity)
     if spec is None:
-        return False, "Nepoznata aktivnost."
+        return False, Code.UNKNOWN_ACTIVITY
     if spec["actor"] != user.role:
-        return False, "Ova aktivnost nije dostupna za tvoju ulogu."
+        return False, Code.ACTIVITY_NOT_FOR_ROLE
     ctx = Context(db, user, activity, params, model)
     for cond in spec["requires"]:
         if not CONDITIONS[cond](ctx):
-            return False, model["conditions"][cond]["fail"]
-    return True, "ok"
+            return False, model["conditions"][cond]["error"]
+    return True, None
 
 
 def recommend_next(st: StudentState, model: dict = MODEL) -> dict:
