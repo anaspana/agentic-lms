@@ -1,6 +1,7 @@
 import secrets
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -31,13 +32,19 @@ app.add_middleware(
 )
 
 
-def current_user(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> User:
-    token = authorization.removeprefix("Bearer ").strip()
+# Declared as a security scheme so /docs shows the Authorize button.
+bearer = HTTPBearer(auto_error=False)
+
+
+def current_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    token = creds.credentials if creds else ""
     user = db.execute(select(User).where(User.token == token)).scalar_one_or_none() if token else None
     if user is None:
         raise HTTPException(401, "Neprijavljen korisnik.")
     return user
-
 
 class LoginIn(BaseModel):
     email: str
@@ -87,7 +94,8 @@ def course_detail(course_id: int, user: User = Depends(current_user), db: Sessio
                                 .order_by(Material.lesson_no)).scalars()
         ]
         out["assignments"] = [
-            {"id": a.id, "title": a.title, "due_at": a.due_at.isoformat()}
+            {"id": a.id, "title": a.title, "description": a.description,
+             "due_at": a.due_at.isoformat()}
             for a in db.execute(select(Assignment).where(Assignment.course_id == c.id)
                                 .order_by(Assignment.due_at)).scalars()
         ]
