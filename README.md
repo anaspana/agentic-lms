@@ -10,7 +10,10 @@ A prototype Learning Management System in which an AI agent recommends and, with
 - `backend/app/forms.py` – **form registry**: one form description = validation + MCP tool + instructions for front-end automation
 - `backend/app/main.py` – FastAPI app (login, courses, forms, event log, recommendation)
 - `backend/app/seed.py` – demo data
-- `backend/tests/` – end-to-end flow test and process model tests
+- `backend/evaluation/` – scenario generator, labeled dev/test sets (`data/`) and the evaluation runner
+- `backend/tests/` – end-to-end flow, process model and evaluation tests
+- `docs/evaluation.md` – how the dataset is built, metrics and baseline results
+- `docs/DNEVNIK.md` – weekly project journal (in Serbian)
 
 ## Running
 
@@ -20,6 +23,9 @@ pip install -r requirements.txt
 python -m app.seed            # demo data (ana@lms.test / nastavnik@lms.test, password: test)
 uvicorn app.main:app --reload # http://localhost:8000/docs
 pytest
+
+python -m evaluation.generate   # regenerate dev/test scenario sets
+python -m evaluation.run        # evaluate the baseline on dev (add --dataset evaluation/data/test.jsonl for test)
 ```
 
 For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and `pip install psycopg[binary]`).
@@ -37,7 +43,7 @@ For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and
 
 ## Next steps
 
-1. Synthetic scenario generator with labels, including cases where the right answer depends on content, plus an evaluation harness (baseline rule as variant 0)
+1. ~~Synthetic scenario generator with labels and an evaluation harness (baseline rule as variant 0)~~ done, see `docs/evaluation.md`
 2. React front end with pages generated from the form descriptions
 3. LLM agent and MCP server, with a propose, preview, confirm flow for actions that change state
 4. Front-end engine that visibly fills in forms on the agent's behalf

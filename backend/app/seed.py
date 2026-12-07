@@ -27,7 +27,9 @@ def seed():
                  posted_at=now - timedelta(days=5)),
         Material(course_id=course.id, lesson_no=3, title="Lekcija 3: Agenti u obrazovanju", content="...",
                  posted_at=now - timedelta(days=2)),
-        Assignment(course_id=course.id, title="Zadatak 1: Pregled literature", due_at=now + timedelta(days=7),
+        Assignment(course_id=course.id, title="Zadatak 1: Pregled literature",
+                   description="Pregled literature o agentima u obrazovanju. Oslanja se na lekciju 3.",
+                   due_at=now + timedelta(days=7),
                    posted_at=now - timedelta(days=3)),
     ])
     db.commit()

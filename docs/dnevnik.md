@@ -17,3 +17,7 @@ Model procesa sam prebacila u deklarativni YAML fajl, iz kog backend čita predu
 ## Nedelja 7 (16. 11. – 22. 11.)
 
 Spojila sam granu sa deklarativnim modelom procesa u glavnu granu. Asistentu sam poslala predlog semantičkog sloja (ontologija procesa i događaja, standardi xAPI, Caliper i PROV-O, graf znanja dostupan agentu) i pitanja o obimu. Uvela sam ovaj dnevnik.
+
+## Nedelja 8 (23.11. - 30.11.)
+
+Napravila sam generator labeliranih scenarija za evaluaciju (15 šablona, 60 scenarija u dev i 60 u test skupu, sa različitim formulacijama tekstova) i alat koji meri tačnost preporuka. Referentno pravilo je tačno u svim strukturnim scenarijima, a netačno u svim scenarijima gde odgovor zavisi od sadržaja teksta ili blizine roka, što je prostor koji LLM agent treba da pokrije.
