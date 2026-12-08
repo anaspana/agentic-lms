@@ -21,3 +21,10 @@ Spojila sam granu sa deklarativnim modelom procesa u glavnu granu. Asistentu sam
 ## Nedelja 8 (23.11. - 30.11.)
 
 Napravila sam generator labeliranih scenarija za evaluaciju (15 šablona, 60 scenarija u dev i 60 u test skupu, sa različitim formulacijama tekstova) i alat koji meri tačnost preporuka. Referentno pravilo je tačno u svim strukturnim scenarijima, a netačno u svim scenarijima gde odgovor zavisi od sadržaja teksta ili blizine roka, što je prostor koji LLM agent treba da pokrije.
+## Nedelja 9 (30.11. - 6.12.)
+
+Spojila sam granu sa generatorom scenarija u glavnu granu i ispravila prikaz prijave na stranici za isprobavanje API-ja. Pripremila sam se i na vežbama predstavila dosadašnji rad i plan.
+
+## Nedelja 10 (7.12. - 13.12.)
+
+Sa profesorom sam dogovorila širi poslovni proces (uključujući ispite), opštije preporuke i automatizator preporučene akcije na frontu. Razloge preporuka i poruke o greškama zamenila sam šifrarnikom, pa API vraća šifre, a tekst na srpskom je u posebnom fajlu. Proces sam proširila ispitima: ispitni rokovi, prijava i odjava, rezultati i konačna ocena, a stanje studenta sada uključuje i da li je predmet položen. Preporuka je postala opšta: pored tačne akcije sadrži i opis objekta po kom se on može pronaći na stranici (npr. januarski rok), stranicu sa spiskom takvih objekata i rok, a dodata je i preporuka preko svih kurseva studenta. Skup scenarija za evaluaciju proširila sam sa šest šablona za ispite (84 scenarija po skupu).
