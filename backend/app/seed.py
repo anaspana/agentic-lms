@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from .db import Base, SessionLocal, engine, utcnow
-from .models import Announcement, Assignment, Course, Material, User
+from .models import Announcement, Assignment, Course, Exam, ExamPeriod, Material, User
 
 
 def seed():
@@ -31,6 +31,20 @@ def seed():
                    description="Pregled literature o agentima u obrazovanju. Oslanja se na lekciju 3.",
                    due_at=now + timedelta(days=7),
                    posted_at=now - timedelta(days=3)),
+    ])
+    # January registration is open now, February opens in a month
+    january = ExamPeriod(code="JANUARY_2027", name="Januarski rok 2027",
+                         registration_opens=now - timedelta(days=3),
+                         registration_closes=now + timedelta(days=5))
+    february = ExamPeriod(code="FEBRUARY_2027", name="Februarski rok 2027",
+                          registration_opens=now + timedelta(days=30),
+                          registration_closes=now + timedelta(days=37))
+    db.add_all([january, february])
+    db.flush()
+    db.add_all([
+        Exam(course_id=course.id, period_id=january.id, exam_at=now + timedelta(days=12)),
+        Exam(course_id=course.id, period_id=february.id, exam_at=now + timedelta(days=45)),
+        Exam(course_id=other.id, period_id=january.id, exam_at=now + timedelta(days=14)),
     ])
     db.commit()
     db.close()

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .codes import MESSAGES, Code, check_messages
-from .db import Base, engine, get_db
+from .db import Base, engine, get_db, utcnow
 from .forms import FORMS, FormError, execute_form
 from .models import (
     Announcement,
@@ -16,6 +16,10 @@ from .models import (
     Course,
     Enrollment,
     Event,
+    Exam,
+    ExamPeriod,
+    ExamRegistration,
+    ExamResult,
     Grade,
     Material,
     User,
@@ -105,7 +109,34 @@ def course_detail(course_id: int, user: User = Depends(current_user), db: Sessio
             {"assignment_id": g.assignment_id, "value": g.value}
             for g in db.execute(select(Grade).where(Grade.user_id == user.id)).scalars()
         ]
+        registered = set(db.execute(
+            select(ExamRegistration.exam_id).where(ExamRegistration.user_id == user.id)).scalars())
+        results = {r.exam_id: r.grade for r in db.execute(
+            select(ExamResult).where(ExamResult.user_id == user.id)).scalars()}
+        out["exams"] = [
+            {"id": e.id, "period": p.code, "period_name": p.name, "exam_at": e.exam_at.isoformat(),
+             "registration_opens": p.registration_opens.isoformat(),
+             "registration_closes": p.registration_closes.isoformat(),
+             "registered": e.id in registered, "grade": results.get(e.id)}
+            for e, p in db.execute(
+                select(Exam, ExamPeriod).join(ExamPeriod, ExamPeriod.id == Exam.period_id)
+                .where(Exam.course_id == c.id).order_by(Exam.exam_at)).all()
+        ]
+        out["passed"], out["final_grade"] = st.passed, st.final_grade
     return out
+
+
+@app.get("/api/exam-periods")
+def exam_periods(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Exam periods with their registration windows (the faculty calendar)."""
+    now = utcnow()
+    return [
+        {"id": p.id, "code": p.code, "name": p.name,
+         "registration_opens": p.registration_opens.isoformat(),
+         "registration_closes": p.registration_closes.isoformat(),
+         "registration_open": p.registration_opens <= now < p.registration_closes}
+        for p in db.execute(select(ExamPeriod).order_by(ExamPeriod.registration_opens)).scalars()
+    ]
 
 
 @app.get("/api/forms")

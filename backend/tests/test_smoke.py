@@ -63,12 +63,32 @@ def test_full_flow():
     assert do(ana, "submit_assignment", {"assignment_id": 1}).status_code == 409
     sid = client.get("/api/me", headers=ana).json()["id"]
     assert do(teacher, "post_grade", {"course_id": 1, "assignment_id": 1, "student_id": sid, "value": 9}).status_code == 200
+
+    # all assignments submitted, January registration is open -> register first, it has a deadline
+    rec = nxt(ana)
+    assert (rec["activity"], rec["reason"]) == ("register_exam", "EXAM_REGISTRATION_OPEN")
+    exam = rec["params"]["exam_id"]
+    assert do(ana, "register_exam", {"exam_id": exam}, actor="agent").status_code == 200
+    assert do(ana, "register_exam", {"exam_id": exam}).json()["detail"] == {"code": "ALREADY_REGISTERED"}
+
     assert nxt(ana)["activity"] == "view_grade"
     assert do(ana, "view_grade", {"assignment_id": 1}).json()["result"]["value"] == 9
+    assert nxt(ana)["activity"] is None
+
+    # exam result: the teacher can only grade a registered student, 5 to 10
+    bad = {"course_id": 1, "exam_id": exam, "student_id": sid, "grade": 11}
+    assert do(teacher, "post_exam_result", bad).json()["detail"] == {"code": "INVALID_GRADE"}
+    assert do(teacher, "post_exam_result", {**bad, "grade": 9}).status_code == 200
+    rec = nxt(ana)
+    assert (rec["activity"], rec["params"]) == ("view_exam_result", {"exam_id": exam})
+    assert do(ana, "view_exam_result", {"exam_id": exam}).json()["result"]["grade"] == 9
+    state = client.get("/api/courses/1/state", headers=ana).json()
+    assert state["passed"] is True and state["final_grade"] == 9
     assert nxt(ana)["activity"] is None
 
     # event log: every action recorded, with the actor
     ev = client.get("/api/events", headers=ana).json()
     assert ev[0]["activity"] == "enroll_course" and ev[0]["actor"] == "agent"
-    # enrollment, announcement, 4 downloads, submission, grade view
-    assert len(ev) == 8
+    # enrollment, announcement, 4 downloads, submission, exam registration, grade view, exam result view
+    assert len(ev) == 10
+    assert [e["actor"] for e in ev if e["activity"] == "register_exam"] == ["agent"]
