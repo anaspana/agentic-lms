@@ -10,6 +10,7 @@ A prototype Learning Management System in which an AI agent recommends and, with
 - `backend/app/forms.py` – **form registry**: one form description = validation + MCP tool + instructions for front-end automation
 - `backend/app/codes.py` – codes the API returns instead of text (errors and recommendation reasons)
 - `backend/i18n/sr.yaml` – Serbian message for every code
+- `backend/app/recommendation.py` – turns the recommender's choice into a general recommendation, per course and across courses
 - `backend/app/main.py` – FastAPI app (login, courses, forms, event log, recommendation)
 - `backend/app/seed.py` – demo data
 - `backend/evaluation/` – scenario generator, labeled dev/test sets (`data/`) and the evaluation runner
@@ -40,7 +41,8 @@ For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and
 | `GET /api/forms` | machine-readable description of all forms (source for MCP tools) |
 | `POST /api/forms/{name}` | execute a form; `actor` is `user` or `agent`; process preconditions are enforced |
 | `GET /api/courses/{id}/state` | derived state of the student in a course |
-| `GET /api/courses/{id}/next` | recommendation (currently the baseline rule, later the LLM agent) |
+| `GET /api/courses/{id}/next` | general recommendation for one course: intent, reason code, object description, exact target and pages |
+| `GET /api/next` | recommendation across all enrolled courses (`top`) and per course |
 | `GET /api/events` | the user's event log |
 | `GET /api/exam-periods` | exam periods and whether registration is open |
 | `GET /api/messages?lang=sr` | message for every code, used by the front to show codes as text |
@@ -53,7 +55,7 @@ Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data w
 1. ~~Synthetic scenario generator with labels and an evaluation harness (baseline rule as variant 0)~~ done, see `docs/evaluation.md`
 2. ~~Error and reason codes instead of text~~ done
 3. ~~Exam process: periods, registration, results, student data in the state~~ done
-4. General recommendation: intent, known data and reason code, so the front fills in the rest
+4. ~~General recommendation: intent, object description, reason code; across courses~~ done
 5. React front end whose pages expose their form description
 6. Front-end automator that visibly carries out a recommendation (deterministic first, LLM for incomplete ones)
 7. LLM agent and MCP server

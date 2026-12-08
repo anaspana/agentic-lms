@@ -12,13 +12,34 @@
 process: course_lifecycle
 version: 2
 
-# Business objects an activity can work on, and the form field that identifies them.
+# Business objects an activity can work on.
+#   param:     the form field that identifies the object
+#   list_page: front-end page that lists objects of this kind (where an automator looks for it)
+#   describe:  attributes that identify the object without its id, e.g. lesson 4 or the January period
+#   deadline:  attribute that says by when something has to be done with it, if anything
 objects:
-  course: { param: course_id }
-  announcement: { param: announcement_id }
-  material: { param: material_id }
-  assignment: { param: assignment_id }
-  exam: { param: exam_id }
+  course:
+    param: course_id
+    list_page: /courses
+    describe: [title]
+  announcement:
+    param: announcement_id
+    list_page: /courses/{course_id}/announcements
+    describe: [title, posted_at]
+  material:
+    param: material_id
+    list_page: /courses/{course_id}/materials
+    describe: [lesson_no, title]
+  assignment:
+    param: assignment_id
+    list_page: /courses/{course_id}/assignments
+    describe: [title, due_at]
+    deadline: due_at
+  exam:
+    param: exam_id
+    list_page: /courses/{course_id}/exams
+    describe: [period.code, period.name, exam_at, period.registration_closes]
+    deadline: period.registration_closes
 
 # Derived student state for one course, computed from the event log and the course content.
 state:

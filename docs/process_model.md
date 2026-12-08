@@ -105,6 +105,36 @@ Read-only actions (navigation, reading, downloading) are executed by the agent w
 - `registered_exams`: exams the student is registered for and has no result yet
 - `unviewed_exam_results`: exam results that are posted but have no `view_exam_result` event
 
+## General recommendation
+
+The recommender picks an activity and an object. What the front receives is more general, so an automator
+can carry it out even without exact ids:
+
+```json
+{
+  "course_id": 1, "course_title": "Savremene obrazovne tehnologije i standardi",
+  "intent": "register_exam",
+  "reason": "EXAM_REGISTRATION_OPEN",
+  "mutating": true,
+  "about": {"object": "exam", "period_code": "JANUARY_2027", "period_name": "Januarski rok 2027",
+            "exam_at": "2027-01-19T10:00:00", "period_registration_closes": "2026-12-12T22:00:00"},
+  "target": {"exam_id": 1},
+  "route": "/exams/1",
+  "list_route": "/courses/1/exams",
+  "deadline": "2026-12-12T22:00:00"
+}
+```
+
+- `about` describes the object by what a person would recognise (the January period, lesson 4). Which
+  attributes go in is set per object in the model (`objects.<name>.describe`).
+- `target` and `route` are the exact form parameters and page, when they are known.
+- `list_route` is the page that lists objects of that kind. An automator that has only `about` opens it
+  and finds the matching object there.
+- `deadline` comes from the object's `deadline` attribute in the model, if it has one.
+
+`GET /api/courses/{id}/next` returns this for one course. `GET /api/next` returns one for each enrolled course
+and picks the most important (`top`): the earliest rule in the model's order, then the nearest deadline.
+
 ## Exams
 
 Exam periods (`exam_periods`) are faculty-wide, e.g. the January period, each with a registration window.

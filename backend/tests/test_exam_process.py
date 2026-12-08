@@ -87,7 +87,7 @@ def test_failed_exam_leads_to_next_period():
     for m in (1, 2, 3):
         do(ana, "download_material", {"material_id": m})
     rec = client.get("/api/courses/1/next", headers=ana).json()
-    assert (rec["activity"], rec["params"]) == ("register_exam", {"exam_id": FEBRUARY})
+    assert (rec["intent"], rec["target"]) == ("register_exam", {"exam_id": FEBRUARY})
 
 
 def test_passed_course_ends_registrations():
