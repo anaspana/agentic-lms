@@ -1,6 +1,6 @@
 # Agentic LMS (Project 10)
 
-A prototype Learning Management System in which an AI agent recommends and, with the user's confirmation, executes the student's next action.
+A prototype Learning Management System in which an AI agent recommends and, with the user's confirmation, executes the student's next action. The process covers a student's path through a course, from enrollment to the exam.
 
 ## Structure
 
@@ -42,6 +42,7 @@ For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and
 | `GET /api/courses/{id}/state` | derived state of the student in a course |
 | `GET /api/courses/{id}/next` | recommendation (currently the baseline rule, later the LLM agent) |
 | `GET /api/events` | the user's event log |
+| `GET /api/exam-periods` | exam periods and whether registration is open |
 | `GET /api/messages?lang=sr` | message for every code, used by the front to show codes as text |
 
 Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data where a message needs it
@@ -50,8 +51,11 @@ Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data w
 ## Next steps
 
 1. ~~Synthetic scenario generator with labels and an evaluation harness (baseline rule as variant 0)~~ done, see `docs/evaluation.md`
-2. React front end with pages generated from the form descriptions
-3. LLM agent and MCP server, with a propose, preview, confirm flow for actions that change state
-4. Front-end engine that visibly fills in forms on the agent's behalf
-5. External sources (exam dates) and reminders
-6. Evaluation runs and results
+2. ~~Error and reason codes instead of text~~ done
+3. ~~Exam process: periods, registration, results, student data in the state~~ done
+4. General recommendation: intent, known data and reason code, so the front fills in the rest
+5. React front end whose pages expose their form description
+6. Front-end automator that visibly carries out a recommendation (deterministic first, LLM for incomplete ones)
+7. LLM agent and MCP server
+8. External sources (exam dates) and reminders
+9. Evaluation runs and results

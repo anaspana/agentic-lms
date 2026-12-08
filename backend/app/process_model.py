@@ -19,6 +19,10 @@ from .models import (
     Course,
     Enrollment,
     Event,
+    Exam,
+    ExamPeriod,
+    ExamRegistration,
+    ExamResult,
     Grade,
     Material,
     Submission,
@@ -32,7 +36,10 @@ OBJECT_MODELS = {
     "announcement": Announcement,
     "material": Material,
     "assignment": Assignment,
+    "exam": Exam,
 }
+
+PASSING_GRADE = 6
 
 
 # ---- derived state ----
@@ -46,6 +53,11 @@ class StudentState:
     pending_materials: list[int] = field(default_factory=list)  # ordered by lesson_no
     open_assignments: list[int] = field(default_factory=list)  # ordered by due date
     unviewed_grades: list[int] = field(default_factory=list)  # assignment ids
+    passed: bool = False
+    final_grade: int | None = None
+    open_exam_registrations: list[int] = field(default_factory=list)  # exam ids, closing first
+    registered_exams: list[int] = field(default_factory=list)  # exam ids waiting for a result
+    unviewed_exam_results: list[int] = field(default_factory=list)  # exam ids
 
     def to_dict(self) -> dict:
         return self.__dict__.copy()
@@ -56,6 +68,32 @@ def _done_objects(db: Session, user_id: int, activity: str) -> set[int]:
         select(Event.object_id).where(Event.user_id == user_id, Event.activity == activity)
     ).scalars()
     return {r for r in rows if r is not None}
+
+
+def _course_results(db: Session, user_id: int, course_id: int) -> list[ExamResult]:
+    return list(db.execute(
+        select(ExamResult).join(Exam, Exam.id == ExamResult.exam_id)
+        .where(ExamResult.user_id == user_id, Exam.course_id == course_id)
+        .order_by(ExamResult.posted_at, ExamResult.id)
+    ).scalars())
+
+
+def _has_passed(db: Session, user_id: int, course_id: int) -> bool:
+    return any(r.grade >= PASSING_GRADE for r in _course_results(db, user_id, course_id))
+
+
+def _all_assignments_submitted(db: Session, user_id: int, course_id: int) -> bool:
+    """Pre-exam obligation for now: every assignment of the course is submitted."""
+    submitted = set(
+        db.execute(select(Submission.assignment_id).where(Submission.user_id == user_id)).scalars()
+    )
+    ids = db.execute(select(Assignment.id).where(Assignment.course_id == course_id)).scalars()
+    return all(a in submitted for a in ids)
+
+
+def _registration_open(db: Session, exam: Exam) -> bool:
+    period = db.get(ExamPeriod, exam.period_id)
+    return period.registration_opens <= utcnow() < period.registration_closes
 
 
 def build_state(db: Session, user_id: int, course_id: int) -> StudentState:
@@ -111,6 +149,30 @@ def build_state(db: Session, user_id: int, course_id: int) -> StudentState:
         if g.assignment_id not in viewed
         and db.get(Assignment, g.assignment_id).course_id == course_id
     ]
+
+    # exams: what the student knows about the outcome of the course
+    results = _course_results(db, user_id, course_id)
+    passing = [r.grade for r in results if r.grade >= PASSING_GRADE]
+    st.passed = bool(passing)
+    st.final_grade = max(passing) if passing else None
+    seen_results = _done_objects(db, user_id, "view_exam_result")
+    st.unviewed_exam_results = [r.exam_id for r in results if r.exam_id not in seen_results]
+
+    graded = {r.exam_id for r in results}
+    registered = set(
+        db.execute(select(ExamRegistration.exam_id).where(ExamRegistration.user_id == user_id)).scalars()
+    )
+    exams = list(db.execute(
+        select(Exam).join(ExamPeriod, ExamPeriod.id == Exam.period_id)
+        .where(Exam.course_id == course_id)
+        .order_by(ExamPeriod.registration_closes, Exam.id)
+    ).scalars())
+    st.registered_exams = [e.id for e in exams if e.id in registered and e.id not in graded]
+    if not st.passed and _all_assignments_submitted(db, user_id, course_id):
+        st.open_exam_registrations = [
+            e.id for e in exams
+            if e.id not in registered and e.id not in graded and _registration_open(db, e)
+        ]
     return st
 
 
@@ -163,6 +225,26 @@ CONDITIONS = {
         c.db, Submission,
         assignment_id=c.params.get("assignment_id"), user_id=c.params.get("student_id"),
     ),
+    # exams
+    "registration_open": lambda c: c.obj is not None and _registration_open(c.db, c.obj),
+    "not_registered": lambda c: c.obj is not None
+    and not _exists(c.db, ExamRegistration, exam_id=c.obj.id, user_id=c.user.id),
+    "registered": lambda c: c.obj is not None
+    and _exists(c.db, ExamRegistration, exam_id=c.obj.id, user_id=c.user.id),
+    "not_passed": lambda c: c.course is not None and not _has_passed(c.db, c.user.id, c.course.id),
+    "prerequisites_met": lambda c: c.course is not None
+    and _all_assignments_submitted(c.db, c.user.id, c.course.id),
+    "result_exists": lambda c: c.obj is not None
+    and _exists(c.db, ExamResult, exam_id=c.obj.id, user_id=c.user.id),
+    "period_exists": lambda c: _exists(c.db, ExamPeriod, id=c.params.get("period_id")),
+    "no_exam_in_period": lambda c: c.course is not None
+    and not _exists(c.db, Exam, course_id=c.course.id, period_id=c.params.get("period_id")),
+    "exam_in_course": lambda c: c.course is not None
+    and _exists(c.db, Exam, id=c.params.get("exam_id"), course_id=c.course.id),
+    "student_registered": lambda c: _exists(
+        c.db, ExamRegistration, exam_id=c.params.get("exam_id"), user_id=c.params.get("student_id"),
+    ),
+    "grade_in_range": lambda c: 5 <= (c.params.get("grade") or 0) <= 10,
 }
 
 

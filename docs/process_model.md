@@ -1,5 +1,8 @@
 # Process model: a student's lifecycle in a course
 
+The process covers a student's whole path through a course: enrollment, announcements, lesson
+materials, assignments and grades, and the exam (registration in an exam period, result, passing).
+
 The process is a state machine over (a) the course state and (b) the student's action history (event log).
 A student does not move through a linear flow but through an **event loop**: the teacher publishes,
 the student reacts. For that reason "where the student is" is not stored as a single variable;
@@ -53,6 +56,17 @@ and has a message in every language file.
 | `is_course_teacher` | `NOT_COURSE_TEACHER` |
 | `assignment_in_course` | `ASSIGNMENT_NOT_IN_COURSE` |
 | `student_submitted` | `NOT_SUBMITTED_BY_STUDENT` |
+| `registration_open` | `REGISTRATION_CLOSED` |
+| `not_registered` | `ALREADY_REGISTERED` |
+| `registered` | `NOT_REGISTERED` |
+| `not_passed` | `ALREADY_PASSED` |
+| `prerequisites_met` | `PREREQUISITES_NOT_MET` |
+| `result_exists` | `RESULT_NOT_POSTED` |
+| `period_exists` | `PERIOD_NOT_FOUND` |
+| `no_exam_in_period` | `EXAM_ALREADY_SCHEDULED` |
+| `exam_in_course` | `EXAM_NOT_IN_COURSE` |
+| `student_registered` | `STUDENT_NOT_REGISTERED` |
+| `grade_in_range` | `INVALID_GRADE` |
 
 Codes the application raises itself (not logged in, unknown form, missing field...) are listed in
 `backend/app/codes.py`.
@@ -69,6 +83,11 @@ Codes the application raises itself (not logged in, unknown form, missing field.
 | `post_announcement`  | teacher | yes           | course_exists, is_course_teacher                                 |
 | `post_material`      | teacher | yes           | course_exists, is_course_teacher                                 |
 | `post_grade`         | teacher | yes           | course_exists, is_course_teacher, assignment_in_course, student_submitted |
+| `register_exam`      | student | yes           | object_exists, enrolled, registration_open, not_registered, not_passed, prerequisites_met |
+| `cancel_exam_registration` | student | yes     | object_exists, enrolled, registered, registration_open           |
+| `view_exam_result`   | student | no            | object_exists, enrolled, result_exists                           |
+| `schedule_exam`      | teacher | yes           | course_exists, is_course_teacher, period_exists, no_exam_in_period |
+| `post_exam_result`   | teacher | yes           | course_exists, is_course_teacher, exam_in_course, student_registered, grade_in_range |
 
 "Changes state = yes" means the agent asks for the user's confirmation before executing.
 Read-only actions (navigation, reading, downloading) are executed by the agent without confirmation, but visibly.
@@ -80,6 +99,23 @@ Read-only actions (navigation, reading, downloading) are executed by the agent w
 - `pending_materials`: published materials with no `download_material` event (ordered by lesson number)
 - `open_assignments`: assignments with a future deadline and no submission
 - `unviewed_grades`: grades that are posted but have no `view_grade` event
+- `passed`, `final_grade`: whether the student has a passing exam result (6 or more) and the best one
+- `open_exam_registrations`: exams whose registration is open now and the student may register for
+  (not registered, no result, course not passed, pre-exam obligations done), closing first
+- `registered_exams`: exams the student is registered for and has no result yet
+- `unviewed_exam_results`: exam results that are posted but have no `view_exam_result` event
+
+## Exams
+
+Exam periods (`exam_periods`) are faculty-wide, e.g. the January period, each with a registration window.
+A course schedules one exam per period (`exams`). A student registers while the window is open and may
+cancel until it closes; cancelling deletes the registration, and the event log keeps both actions.
+The teacher posts a final grade from 5 to 10 for each registered student; 5 means not passed, and a student
+who has not passed can register again in the next period.
+
+The pre-exam obligation is, for now, that every assignment of the course is submitted
+(`prerequisites_met`). It is one condition in the model, so a different rule (for example minimum points)
+replaces one function in the condition library and nothing else.
 
 ## Recommendation rule (reference / "baseline" implementation)
 
@@ -89,8 +125,10 @@ Priority order from the `recommendation` section of the model, the first rule th
 2. unread announcement → `read_announcement` (oldest first)
 3. material not downloaded → `download_material` (lowest lesson number)
 4. open assignment → `submit_assignment` (nearest deadline)
-5. unviewed grade → `view_grade`
-6. nothing to do → no recommendation (`idle`)
+5. open exam registration → `register_exam` (registration closing first)
+6. unviewed grade → `view_grade`
+7. unviewed exam result → `view_exam_result`
+8. nothing to do → no recommendation (`idle`)
 
 Changing the order in the YAML file changes the recommendation without touching the code.
 
