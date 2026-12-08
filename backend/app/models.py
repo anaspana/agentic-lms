@@ -92,3 +92,44 @@ class Event(Base):
     object_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ts: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class ExamPeriod(Base):
+    """A faculty-wide exam period, e.g. the January period. Registration is open between two dates."""
+
+    __tablename__ = "exam_periods"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(30), unique=True)  # e.g. JANUARY_2027
+    name: Mapped[str] = mapped_column(String(100))
+    registration_opens: Mapped[datetime] = mapped_column(DateTime)
+    registration_closes: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Exam(Base):
+    """One course's exam in one exam period."""
+
+    __tablename__ = "exams"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), index=True)
+    period_id: Mapped[int] = mapped_column(ForeignKey("exam_periods.id"), index=True)
+    exam_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ExamRegistration(Base):
+    # Cancelling deletes the row; the event log keeps the history.
+    __tablename__ = "exam_registrations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ExamResult(Base):
+    """Final grade from one exam, 5 to 10. A 5 means the exam was not passed."""
+
+    __tablename__ = "exam_results"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    grade: Mapped[int] = mapped_column(Integer)
+    posted_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
