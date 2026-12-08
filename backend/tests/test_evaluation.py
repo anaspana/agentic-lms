@@ -74,3 +74,26 @@ def test_committed_datasets_match_generator():
         with open(DATA_DIR / f"{split}.jsonl", encoding="utf-8") as f:
             saved = [json.loads(line) for line in f]
         assert saved == generate(split, per_template=4, seed=seed)
+
+
+def test_descriptions_identify_objects_without_ids(dev):
+    # a general recommendation only works if `about` points to exactly one object on the list page
+    from app.process_model import MODEL, OBJECT_MODELS
+    from app.recommendation import describe
+
+    for sc in dev:
+        if sc["label"]["activity"] is None:
+            continue
+        ld = load(sc)
+        rec = {**ld.label_to_rec(sc["label"]), "reason": "X"}
+        course = ld.db.get(OBJECT_MODELS["course"], ld.course_id)
+        about = describe(ld.db, rec, course)["about"]
+        obj_type = MODEL["activities"][rec["activity"]]["object"]
+        param = MODEL["objects"][obj_type]["param"]
+        cls = OBJECT_MODELS[obj_type]
+        rows = ld.db.query(cls).all() if obj_type == "course" else \
+            ld.db.query(cls).filter(cls.course_id == ld.course_id).all()
+        same = [r for r in rows
+                if describe(ld.db, {**rec, "params": {param: r.id}}, course)["about"] == about]
+        assert len(same) == 1, sc["id"]
+        ld.db.close()
