@@ -64,6 +64,15 @@ deviating from the obvious answer.
 | `assignment_needs_lesson` | content | download the lesson the urgent assignment depends on, not the earliest pending one |
 | `urgent_deadline_relevant_announcement` | control | read the announcement first, because it changes how the urgent assignment is submitted |
 | `corrected_lesson_already_redownloaded` | control | whatever comes next, the corrected lesson was already downloaded again |
+| `exam_registration_open` | structural | register for the exam, everything else is done |
+| `exam_result_posted` | structural | view the exam result |
+| `failed_exam_next_period` | structural | failed in January, register for February |
+| `passed_course` | structural | nothing, the course is passed even though another period is open |
+| `registration_closing_vs_material` | content | register, because registration closes within a day and the new lesson can wait |
+| `registration_far_vs_material` | control | download the new lesson, registration is open for several more days |
+
+The six exam templates were added with the exam process. They come last in the generator, so the
+first 60 scenarios of each set are exactly the ones from before.
 
 "Urgent" means the deadline is less than 24 hours away.
 
@@ -71,8 +80,8 @@ deviating from the obvious answer.
 
 | Set | File | Scenarios | Use |
 |---|---|---|---|
-| dev | `backend/evaluation/data/dev.jsonl` | 60 (4 per template) | building and tuning the agent |
-| test | `backend/evaluation/data/test.jsonl` | 60 (4 per template) | final numbers only |
+| dev | `backend/evaluation/data/dev.jsonl` | 84 (4 per template) | building and tuning the agent |
+| test | `backend/evaluation/data/test.jsonl` | 84 (4 per template) | final numbers only |
 
 The sets use different random seeds and, for every text (announcements, assignment descriptions),
 **different wording**. An agent tuned on dev therefore meets phrasings in test it has never seen.
@@ -96,13 +105,13 @@ python -m evaluation.run --dataset evaluation/data/test.jsonl
 
 | | n | accuracy | activity accuracy | invalid |
 |---|---|---|---|---|
-| overall | 60 | 0.73 | 0.80 | 0 |
-| structural | 36 | 1.00 | 1.00 | 0 |
-| content | 16 | 0.00 | 0.25 | 0 |
-| control | 8 | 1.00 | 1.00 | 0 |
+| overall | 84 | 0.76 | 0.81 | 0 |
+| structural | 52 | 1.00 | 1.00 | 0 |
+| content | 20 | 0.00 | 0.20 | 0 |
+| control | 12 | 1.00 | 1.00 | 0 |
 
 Dev gives the same numbers. The rule is perfect where only structure matters and fails every case where
-text or urgency matters. Its 0.25 activity accuracy on content cases comes from `assignment_needs_lesson`:
+text or urgency matters. Its 0.20 activity accuracy on content cases comes from `assignment_needs_lesson`:
 it does recommend a download, but of the wrong lesson. This gap is what the LLM agent variants have to close,
 without losing the structural and control cases.
 
@@ -111,6 +120,10 @@ without losing the structural and control cases.
 - Labels follow from template intent and have not been checked by a second person yet. Planned: manually
   label a sample of scenarios and compare with the generated labels.
 - The 24-hour urgency threshold is a design choice, stated in each rationale.
-- One student and one course per scenario; recommendations across several courses are not covered yet.
+- One student and one course per scenario. The API now also recommends across all of a student's courses
+  (`GET /api/next`), but the dataset does not test that yet.
+- A test checks that every labelled object can be found from its description alone (`about` in the
+  recommendation), which is what a general recommendation relies on. The automator that actually does the
+  finding is not evaluated yet.
 - Which lessons an assignment needs is only written in its description text. A structured version of that
   relation is planned for the ontology, which makes it possible to measure what the knowledge graph adds.
