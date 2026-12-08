@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, utcnow
 
@@ -113,6 +113,7 @@ class Exam(Base):
     course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), index=True)
     period_id: Mapped[int] = mapped_column(ForeignKey("exam_periods.id"), index=True)
     exam_at: Mapped[datetime] = mapped_column(DateTime)
+    period: Mapped["ExamPeriod"] = relationship()
 
 
 class ExamRegistration(Base):

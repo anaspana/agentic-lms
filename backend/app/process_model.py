@@ -248,6 +248,25 @@ CONDITIONS = {
 }
 
 
+# ---- object descriptions ----
+
+def _path_exists(cls, path: str) -> bool:
+    """True if a dotted path like 'period.code' leads to a column, following relationships."""
+    for part in path.split("."):
+        attr = getattr(cls, part, None)
+        if attr is None or not hasattr(attr, "property"):
+            return False
+        rel = getattr(attr.property, "mapper", None)
+        cls = rel.class_ if rel is not None else cls
+    return True
+
+
+def read_path(obj, path: str):
+    for part in path.split("."):
+        obj = getattr(obj, part)
+    return obj
+
+
 # ---- loading and validation ----
 
 def validate_model(m: dict) -> None:
@@ -261,6 +280,14 @@ def validate_model(m: dict) -> None:
             errors.append(f"condition '{name}' has no implementation")
         if not CODE_FORMAT.match(str(cond.get("error", ""))):
             errors.append(f"condition '{name}': error must be a code like DEADLINE_PASSED")
+    for name, o in m["objects"].items():
+        cls = OBJECT_MODELS.get(name)
+        if cls is None:
+            errors.append(f"object '{name}' has no table")
+            continue
+        for path in o.get("describe", []) + ([o["deadline"]] if o.get("deadline") else []):
+            if not _path_exists(cls, path):
+                errors.append(f"object '{name}': '{path}' is not an attribute of {cls.__name__}")
     for name, a in m["activities"].items():
         if a.get("actor") not in ("student", "teacher"):
             errors.append(f"activity '{name}': unknown actor '{a.get('actor')}'")
