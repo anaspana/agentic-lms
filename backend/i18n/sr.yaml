@@ -24,10 +24,23 @@ GRADE_NOT_POSTED: Ocena još nije objavljena.
 NOT_COURSE_TEACHER: Niste nastavnik ovog kursa.
 ASSIGNMENT_NOT_IN_COURSE: Zadatak ne pripada ovom kursu.
 NOT_SUBMITTED_BY_STUDENT: Student nije predao zadatak.
+REGISTRATION_CLOSED: Prijava ispita za ovaj rok nije otvorena.
+ALREADY_REGISTERED: Već ste prijavili ovaj ispit.
+NOT_REGISTERED: Niste prijavili ovaj ispit.
+ALREADY_PASSED: Već ste položili ovaj predmet.
+PREREQUISITES_NOT_MET: Niste ispunili predispitne obaveze (predati svi zadaci).
+RESULT_NOT_POSTED: Rezultat ispita još nije objavljen.
+PERIOD_NOT_FOUND: Ispitni rok ne postoji.
+EXAM_ALREADY_SCHEDULED: Ispit za ovaj kurs u ovom roku već postoji.
+EXAM_NOT_IN_COURSE: Ispit ne pripada ovom kursu.
+STUDENT_NOT_REGISTERED: Student nije prijavio ispit.
+INVALID_GRADE: Ocena mora biti između 5 i 10.
 
 # process model: recommendation reasons
 UNREAD_ANNOUNCEMENT: Postoji nepročitano obaveštenje.
 NEW_MATERIAL: Nastavnik je objavio materijal koji niste preuzeli.
 OPEN_ASSIGNMENT: Imate otvoren zadatak sa rokom koji ističe.
 NEW_GRADE: Objavljena je ocena koju niste pogledali.
+EXAM_REGISTRATION_OPEN: Otvorena je prijava ispita.
+NEW_EXAM_RESULT: Objavljen je rezultat ispita.
 NOTHING_PENDING: Nema ništa novo, sve je ažurno.

@@ -17,6 +17,9 @@ from .models import (
     Assignment,
     Enrollment,
     Event,
+    Exam,
+    ExamRegistration,
+    ExamResult,
     Grade,
     Material,
     Submission,
@@ -25,10 +28,18 @@ from .codes import Code
 from .process_model import MODEL, check_allowed
 
 
+# Field types mapped to JSON Schema, which is what MCP tools use.
+JSON_TYPES = {
+    "integer": {"type": "integer"},
+    "string": {"type": "string"},
+    "datetime": {"type": "string", "format": "date-time"},
+}
+
+
 @dataclass
 class FormField:
     name: str
-    type: str  # "integer" | "string"
+    type: str  # "integer" | "string" | "datetime" (ISO 8601, e.g. 2027-01-25T09:00)
     description: str
     required: bool = True
 
@@ -63,7 +74,7 @@ class FormSpec:
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    f.name: {"type": f.type, "description": f.description} for f in self.fields
+                    f.name: {**JSON_TYPES[f.type], "description": f.description} for f in self.fields
                 },
                 "required": [f.name for f in self.fields if f.required],
             },
@@ -130,6 +141,46 @@ def _post_grade(db, user, p):
                 result={"id": g.id})
 
 
+def _register_exam(db, user, p):
+    e = db.get(Exam, p["exam_id"])
+    db.add(ExamRegistration(exam_id=e.id, user_id=user.id))
+    return dict(course_id=e.course_id, object_type="exam", object_id=e.id, result={})
+
+
+def _cancel_exam_registration(db, user, p):
+    e = db.get(Exam, p["exam_id"])
+    db.query(ExamRegistration).filter(ExamRegistration.exam_id == e.id,
+                                      ExamRegistration.user_id == user.id).delete()
+    return dict(course_id=e.course_id, object_type="exam", object_id=e.id, result={})
+
+
+def _view_exam_result(db, user, p):
+    e = db.get(Exam, p["exam_id"])
+    r = (
+        db.query(ExamResult)
+        .filter(ExamResult.exam_id == e.id, ExamResult.user_id == user.id)
+        .order_by(ExamResult.id.desc())
+        .first()
+    )
+    return dict(course_id=e.course_id, object_type="exam", object_id=e.id,
+                result={"exam_id": e.id, "grade": r.grade})
+
+
+def _schedule_exam(db, user, p):
+    e = Exam(course_id=p["course_id"], period_id=p["period_id"], exam_at=p["exam_at"])
+    db.add(e)
+    db.flush()
+    return dict(course_id=e.course_id, object_type="exam", object_id=e.id, result={"id": e.id})
+
+
+def _post_exam_result(db, user, p):
+    r = ExamResult(exam_id=p["exam_id"], user_id=p["student_id"], grade=p["grade"])
+    db.add(r)
+    db.flush()
+    return dict(course_id=p["course_id"], object_type="exam", object_id=p["exam_id"],
+                result={"id": r.id})
+
+
 F = FormField
 FORMS: dict[str, FormSpec] = {
     s.name: s
@@ -167,6 +218,24 @@ FORMS: dict[str, FormSpec] = {
                  [F("course_id", "integer", "ID kursa"), F("assignment_id", "integer", "ID zadatka"),
                   F("student_id", "integer", "ID studenta"), F("value", "integer", "Ocena (poeni)")],
                  _post_grade),
+        FormSpec("register_exam", "Prijava ispita", "Prijavljuje ispit u roku koji je otvoren.",
+                 "/exams/{exam_id}",
+                 [F("exam_id", "integer", "ID ispita")], _register_exam),
+        FormSpec("cancel_exam_registration", "Odjava ispita", "Odjavljuje prijavljen ispit dok je prijava otvorena.",
+                 "/exams/{exam_id}",
+                 [F("exam_id", "integer", "ID ispita")], _cancel_exam_registration),
+        FormSpec("view_exam_result", "Rezultat ispita", "Prikazuje ocenu sa ispita.",
+                 "/exams/{exam_id}/result",
+                 [F("exam_id", "integer", "ID ispita")], _view_exam_result),
+        FormSpec("schedule_exam", "Zakazivanje ispita", "Nastavnik zakazuje ispit kursa u ispitnom roku.",
+                 "/teach/{course_id}/exams/new",
+                 [F("course_id", "integer", "ID kursa"), F("period_id", "integer", "ID ispitnog roka"),
+                  F("exam_at", "datetime", "Datum i vreme ispita")], _schedule_exam),
+        FormSpec("post_exam_result", "Unos ocene sa ispita", "Nastavnik unosi konačnu ocenu prijavljenom studentu.",
+                 "/teach/{course_id}/exam-results/new",
+                 [F("course_id", "integer", "ID kursa"), F("exam_id", "integer", "ID ispita"),
+                  F("student_id", "integer", "ID studenta"), F("grade", "integer", "Ocena (5-10)")],
+                 _post_exam_result),
     ]
 }
 
@@ -195,7 +264,12 @@ def _coerce(spec: FormSpec, params: dict) -> dict:
             continue
         v = params[f.name]
         try:
-            out[f.name] = int(v) if f.type == "integer" else str(v)
+            if f.type == "integer":
+                out[f.name] = int(v)
+            elif f.type == "datetime":
+                out[f.name] = datetime.fromisoformat(str(v)).replace(tzinfo=None)
+            else:
+                out[f.name] = str(v)
         except (TypeError, ValueError):
             raise FormError(422, Code.INVALID_FIELD_TYPE, field=f.name, type=f.type)
     return out
@@ -216,6 +290,7 @@ def execute_form(db: Session, user, name: str, params: dict, actor: str = "user"
     out = spec.handler(db, user, p)
     db.add(Event(user_id=user.id, actor=actor, activity=name, course_id=out["course_id"],
                  object_type=out["object_type"], object_id=out["object_id"], ts=utcnow(),
-                 payload={k: v for k, v in p.items() if k != "text"}))
+                 payload={k: v.isoformat() if isinstance(v, datetime) else v
+                          for k, v in p.items() if k != "text"}))
     db.commit()
     return out["result"]
