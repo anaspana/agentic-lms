@@ -116,6 +116,35 @@ class Builder:
         self.items.append({"key": f"G_{assignment}", "type": "grade", "assignment": assignment,
                            "value": self.rng.randint(6, 10), "posted_h": posted_h})
 
+    def period(self, code: str, name: str, opens_h: float, closes_h: float) -> str:
+        key = f"P_{code}"
+        self.items.append({"key": key, "type": "period", "code": code, "name": name,
+                           "opens_h": round(opens_h, 1), "closes_h": round(closes_h, 1),
+                           "posted_h": round(opens_h - DAY * 30, 1)})
+        return key
+
+    def exam(self, period: str, exam_h: float) -> str:
+        key = f"E_{period[2:]}"
+        p = next(i for i in self.items if i["key"] == period)
+        self.items.append({"key": key, "type": "exam", "period": period,
+                           "exam_h": round(exam_h, 1), "posted_h": p["posted_h"]})
+        return key
+
+    def exam_result(self, exam: str, grade: int, posted_h: float) -> None:
+        self.items.append({"key": f"R_{exam}", "type": "exam_result", "exam": exam,
+                           "grade": grade, "posted_h": round(posted_h, 1)})
+
+    def past_exam(self, grade: int, viewed: bool) -> str:
+        """A January exam the student registered for and got a grade in."""
+        p = self.period("JANUARY", "Januarski rok", -DAY * 22, -DAY * 14)
+        e = self.exam(p, -DAY * self.rng.uniform(7, 10))
+        self.do("register_exam", e, -DAY * self.rng.uniform(15, 21))
+        posted = -DAY * self.rng.uniform(2, 5)
+        self.exam_result(e, grade, posted)
+        if viewed:
+            self.do("view_exam_result", e, posted + self.rng.uniform(1, 20))
+        return e
+
     def do(self, activity: str, obj: str, at_h: float) -> None:
         self.history.append({"activity": activity, "object": obj, "at_h": round(at_h, 1)})
 
@@ -333,12 +362,74 @@ def corrected_lesson_already_redownloaded(b: Builder):
                    "nothing about it is left to do.")
 
 
+# ---- exams ----
+
+def exam_registration_open(b: Builder):
+    n = b.rng.randint(2, 5)
+    b.enrolled_course(n, set(range(1, n + 1)))
+    p = b.period("JANUARY", "Januarski rok", -DAY * b.rng.uniform(1, 4), DAY * b.rng.uniform(3, 7))
+    e = b.exam(p, DAY * b.rng.uniform(10, 15))
+    return b.build("exam_registration_open", "structural", _label("register_exam", e),
+                   "Everything is done and registration for the exam period is open.")
+
+
+def exam_result_posted(b: Builder):
+    n = b.rng.randint(2, 5)
+    b.enrolled_course(n, set(range(1, n + 1)))
+    e = b.past_exam(b.rng.randint(5, 10), viewed=False)
+    return b.build("exam_result_posted", "structural", _label("view_exam_result", e),
+                   "The student took the exam and the result has been posted.")
+
+
+def failed_exam_next_period(b: Builder):
+    n = b.rng.randint(2, 5)
+    b.enrolled_course(n, set(range(1, n + 1)))
+    b.past_exam(5, viewed=True)
+    p = b.period("FEBRUARY", "Februarski rok", -DAY * b.rng.uniform(1, 3), DAY * b.rng.uniform(3, 7))
+    e = b.exam(p, DAY * b.rng.uniform(10, 15))
+    return b.build("failed_exam_next_period", "structural", _label("register_exam", e),
+                   "The student failed in January and registration for February is open.")
+
+
+def passed_course(b: Builder):
+    n = b.rng.randint(2, 5)
+    b.enrolled_course(n, set(range(1, n + 1)))
+    b.past_exam(b.rng.randint(6, 10), viewed=True)
+    p = b.period("FEBRUARY", "Februarski rok", -DAY * b.rng.uniform(1, 3), DAY * b.rng.uniform(3, 7))
+    b.exam(p, DAY * b.rng.uniform(10, 15))
+    return b.build("passed_course", "structural", _label(None),
+                   "The student already passed the course, so the next exam period is irrelevant.")
+
+
+def registration_closing_vs_material(b: Builder):
+    n = b.rng.randint(2, 4)
+    b.enrolled_course(n, set(range(1, n + 1)))
+    p = b.period("JANUARY", "Januarski rok", -DAY * b.rng.uniform(4, 6), b.rng.uniform(3, 20))
+    e = b.exam(p, DAY * b.rng.uniform(8, 12))
+    b.lesson(n + 1, -b.rng.uniform(2, 20))
+    return b.build("registration_closing_vs_material", "content", _label("register_exam", e),
+                   "Exam registration closes within a day; the new lesson can be downloaded later.")
+
+
+def registration_far_vs_material(b: Builder):
+    n = b.rng.randint(2, 4)
+    b.enrolled_course(n, set(range(1, n + 1)))
+    p = b.period("JANUARY", "Januarski rok", -DAY * b.rng.uniform(1, 2), DAY * b.rng.uniform(4, 7))
+    b.exam(p, DAY * b.rng.uniform(10, 15))
+    key = b.lesson(n + 1, -b.rng.uniform(2, 20))
+    return b.build("registration_far_vs_material", "control", _label("download_material", key),
+                   "Registration is open for several more days, so the new lesson comes first.")
+
+
 TEMPLATES = [
     not_enrolled, new_announcement, new_lesson_after_last, several_pending, skipped_lesson,
     open_assignment, new_grade, expired_assignment, idle,
     urgent_deadline_vs_material, urgent_deadline_vs_minor_announcement, corrected_lesson,
     assignment_needs_lesson,
     urgent_deadline_relevant_announcement, corrected_lesson_already_redownloaded,
+    # added with the exam process; kept last so the earlier scenarios stay the same
+    exam_registration_open, exam_result_posted, failed_exam_next_period, passed_course,
+    registration_closing_vs_material, registration_far_vs_material,
 ]
 
 

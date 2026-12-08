@@ -18,6 +18,10 @@ from app.models import (
     Course,
     Enrollment,
     Event,
+    Exam,
+    ExamPeriod,
+    ExamRegistration,
+    ExamResult,
     Grade,
     Material,
     Submission,
@@ -90,8 +94,14 @@ def load(scenario: dict) -> Loaded:
         elif it["type"] == "assignment":
             row = Assignment(course_id=course.id, title=it["title"], description=it["description"],
                              due_at=at(it["due_h"]), posted_at=at(it["posted_h"]))
+        elif it["type"] == "period":
+            row = ExamPeriod(code=it["code"], name=it["name"],
+                             registration_opens=at(it["opens_h"]),
+                             registration_closes=at(it["closes_h"]))
+        elif it["type"] == "exam":
+            row = Exam(course_id=course.id, period_id=ld.ids[it["period"]], exam_at=at(it["exam_h"]))
         else:
-            continue  # grades need the submission first, see below
+            continue  # grades and results come after the history, see below
         db.add(row)
         db.flush()
         ld.ids[it["key"]] = row.id
@@ -105,6 +115,8 @@ def load(scenario: dict) -> Loaded:
             db.add(Enrollment(user_id=student.id, course_id=course.id, created_at=ts))
         elif act == "submit_assignment":
             db.add(Submission(assignment_id=obj_id, user_id=student.id, text="", submitted_at=ts))
+        elif act == "register_exam":
+            db.add(ExamRegistration(exam_id=obj_id, user_id=student.id, created_at=ts))
         db.add(Event(user_id=student.id, actor="user", activity=act, course_id=course.id,
                      object_type=obj_type, object_id=obj_id, ts=ts))
 
@@ -112,6 +124,9 @@ def load(scenario: dict) -> Loaded:
         if it["type"] == "grade":
             db.add(Grade(assignment_id=ld.ids[it["assignment"]], user_id=student.id,
                          value=it["value"], posted_at=at(it["posted_h"])))
+        elif it["type"] == "exam_result":
+            db.add(ExamResult(exam_id=ld.ids[it["exam"]], user_id=student.id,
+                              grade=it["grade"], posted_at=at(it["posted_h"])))
 
     db.commit()
     return ld
