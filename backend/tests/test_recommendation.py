@@ -45,7 +45,7 @@ def test_recommendation_describes_the_object():
     assert rec["intent"] == "download_material" and rec["mutating"] is False
     assert rec["about"] == {"object": "material", "lesson_no": 1, "title": "Lekcija 1: Uvod"}
     assert rec["target"] == {"material_id": 1}
-    assert rec["route"] == "/materials/1"
+    assert rec["route"] == "/courses/1/materials/1"
     assert rec["list_route"] == "/courses/1/materials"
     assert rec["deadline"] is None
 
