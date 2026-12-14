@@ -1,0 +1,13 @@
+# CQ8: What did the agent do on each student's behalf, on what, and which of those actions changed data, so the student had to confirm them?
+# Needs the event log: python -m semantic.query --events
+PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?student ?time ?activity ?object ?confirmed WHERE {
+    ?agent a lms:AIAgent ;
+           prov:qualifiedDelegation [ prov:agent ?person ; prov:hadActivity ?event ] .
+    ?person rdfs:label ?student .
+    ?event lms:ofActivityType ?type ; prov:startedAtTime ?time ; lms:onObject ?object .
+    ?type rdfs:label ?activity ; lms:changesState ?confirmed .
+}
+ORDER BY ?student ?time

@@ -94,3 +94,97 @@ def test_reasoner_infers_indirect_lesson_prerequisites(graph):
 def test_codes_shared_by_errors_and_reasons_get_both_types(graph):
     iri = P["code_NOT_ENROLLED"]
     assert (iri, RDF.type, LMS.ErrorCode) in graph and (iri, RDF.type, LMS.ReasonCode) in graph
+
+
+# ---- event log as PROV-O and xAPI ----
+
+from fastapi.testclient import TestClient  # noqa: E402
+from rdflib.namespace import PROV  # noqa: E402
+
+from app.db import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.seed import seed  # noqa: E402
+from semantic.events import AGENT, PERFORMED_BY_EXT, events_graph, xapi_statements  # noqa: E402
+
+client = TestClient(app)
+
+
+@pytest.fixture()
+def ana_with_agent_actions():
+    """Ana enrolls herself, then the agent reads, downloads, submits and registers for her."""
+    seed()
+    token = client.post("/api/login", json={"email": "ana@lms.test", "password": "test"}).json()["token"]
+    h = {"Authorization": f"Bearer {token}"}
+    for name, params, actor in [
+        ("enroll_course", {"course_id": 1}, "user"),
+        ("read_announcement", {"announcement_id": 1}, "agent"),
+        ("download_material", {"material_id": 1}, "agent"),
+        ("submit_assignment", {"assignment_id": 1}, "agent"),
+        ("register_exam", {"exam_id": 1}, "agent"),
+    ]:
+        assert client.post(f"/api/forms/{name}", headers=h, json={"params": params, "actor": actor}).status_code == 200
+    return h
+
+
+def with_events():
+    db = SessionLocal()
+    try:
+        return full_graph() + events_graph(db)
+    finally:
+        db.close()
+
+
+def test_event_log_conforms_to_the_shapes(ana_with_agent_actions):
+    conforms, text = validate(with_events())
+    assert conforms, text
+
+
+def test_agent_actions_are_delegated(ana_with_agent_actions):
+    g = with_events()
+    delegated = {str(a) for d in g.objects(AGENT, PROV.qualifiedDelegation)
+                 for a in g.objects(d, PROV.hadActivity)}
+    assert len(delegated) == 4  # the enrollment was Ana's own
+    _, rows = run("cq8_agent_actions.rq", g)
+    assert {(r[2], r[4]) for r in rows} == {
+        ("read_announcement", "false"), ("download_material", "false"),
+        ("submit_assignment", "true"), ("register_exam", "true")}
+
+
+def test_shapes_catch_agent_without_delegation_and_wrong_role(ana_with_agent_actions):
+    g = with_events()
+    for d in list(g.objects(AGENT, PROV.qualifiedDelegation)):
+        g.remove((AGENT, PROV.qualifiedDelegation, d))
+    ev = next(g.subjects(LMS.ofActivityType, P.read_announcement))
+    g.remove((ev, LMS.ofActivityType, None))
+    g.add((ev, LMS.ofActivityType, P.post_grade))  # a teacher activity, done for a student
+    conforms, text = validate(g)
+    assert not conforms
+    assert "without a delegation" in text
+    assert "whose role cannot perform it" in text
+
+
+def test_xapi_statements(ana_with_agent_actions):
+    db = SessionLocal()
+    statements = xapi_statements(db)
+    db.close()
+    verbs = load_mappings()["xapi_verbs"]
+    assert len(statements) == 5
+    assert len({s["id"] for s in statements}) == 5
+    for s in statements:
+        assert {"id", "actor", "verb", "object", "timestamp"} <= set(s)
+        assert s["timestamp"].endswith("Z")
+        assert s["verb"]["id"] in verbs.values()
+    first, last = statements[0], statements[-1]
+    assert first["context"]["extensions"][PERFORMED_BY_EXT] == "user"
+    assert last["verb"]["id"] == verbs["register_exam"]
+    assert last["object"]["definition"]["type"] == "http://adlnet.gov/expapi/activities/assessment"
+    assert last["context"]["extensions"][PERFORMED_BY_EXT] == "agent"
+    assert last["context"]["contextActivities"]["grouping"][0]["id"].endswith("/data/course/1")
+
+
+def test_event_export_endpoints(ana_with_agent_actions):
+    h = ana_with_agent_actions
+    assert len(client.get("/api/events/xapi", headers=h).json()) == 5
+    r = client.get("/api/events/prov", headers=h)
+    assert r.headers["content-type"].startswith("text/turtle")
+    assert len(Graph().parse(data=r.text, format="turtle")) > 0
