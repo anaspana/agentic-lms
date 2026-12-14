@@ -21,6 +21,7 @@ from .models import (
     ExamRegistration,
     ExamResult,
     Grade,
+    LessonPrerequisite,
     Material,
     Submission,
 )
@@ -130,6 +131,10 @@ def _post_material(db, user, p):
                  content=p.get("content", ""))
     db.add(m)
     db.flush()
+    if p.get("requires_lesson_no") is not None:
+        earlier = db.query(Material).filter(Material.course_id == m.course_id,
+                                            Material.lesson_no == p["requires_lesson_no"]).first()
+        db.add(LessonPrerequisite(material_id=m.id, requires_material_id=earlier.id))
     return dict(course_id=m.course_id, object_type="material", object_id=m.id, result={"id": m.id})
 
 
@@ -211,7 +216,8 @@ FORMS: dict[str, FormSpec] = {
         FormSpec("post_material", "Objava materijala", "Nastavnik postavlja materijal za lekciju.",
                  "/teach/{course_id}/materials/new",
                  [F("course_id", "integer", "ID kursa"), F("lesson_no", "integer", "Redni broj lekcije"),
-                  F("title", "string", "Naslov"), F("content", "string", "Sadržaj", required=False)],
+                  F("title", "string", "Naslov"), F("content", "string", "Sadržaj", required=False),
+                  F("requires_lesson_no", "integer", "Lekcija na koju se oslanja (redni broj)", required=False)],
                  _post_material),
         FormSpec("post_grade", "Unos ocene", "Nastavnik ocenjuje predat zadatak studenta.",
                  "/teach/{course_id}/grades/new",

@@ -115,6 +115,9 @@ conditions:
   student_registered:
     description: The student is registered for the exam.
     error: STUDENT_NOT_REGISTERED
+  required_lesson_exists:
+    description: The lesson a new material builds on, if one is given, exists in the course.
+    error: REQUIRED_LESSON_NOT_FOUND
   grade_in_range:
     description: The grade is between 5 and 10.
     error: INVALID_GRADE
@@ -166,8 +169,8 @@ activities:
     actor: teacher
     mutating: true
     object: course
-    description: Publish material for a lesson.
-    requires: [course_exists, is_course_teacher]
+    description: Publish material for a lesson, optionally naming the lesson it builds on.
+    requires: [course_exists, is_course_teacher, required_lesson_exists]
 
   post_grade:
     actor: teacher

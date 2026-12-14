@@ -39,6 +39,7 @@ PERIOD_NOT_FOUND: Ispitni rok ne postoji.
 EXAM_ALREADY_SCHEDULED: Ispit za ovaj kurs u ovom roku već postoji.
 EXAM_NOT_IN_COURSE: Ispit ne pripada ovom kursu.
 STUDENT_NOT_REGISTERED: Student nije prijavio ispit.
+REQUIRED_LESSON_NOT_FOUND: Lekcija na koju se materijal oslanja ne postoji na kursu.
 INVALID_GRADE: Ocena mora biti između 5 i 10.
 
 # process model: recommendation reasons

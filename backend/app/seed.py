@@ -2,7 +2,17 @@
 from datetime import timedelta
 
 from .db import Base, SessionLocal, engine, utcnow
-from .models import Announcement, Assignment, Course, Exam, ExamPeriod, Material, User
+from .models import (
+    Announcement,
+    Assignment,
+    AssignmentLesson,
+    Course,
+    Exam,
+    ExamPeriod,
+    LessonPrerequisite,
+    Material,
+    User,
+)
 
 
 def seed():
@@ -18,19 +28,26 @@ def seed():
     other = Course(title="Uvod u procesno rudarenje", teacher_id=teacher.id)
     db.add_all([course, other])
     db.flush()
+    l1 = Material(course_id=course.id, lesson_no=1, title="Lekcija 1: Uvod", content="...",
+                  posted_at=now - timedelta(days=9))
+    l2 = Material(course_id=course.id, lesson_no=2, title="Lekcija 2: LMS standardi", content="...",
+                  posted_at=now - timedelta(days=5))
+    l3 = Material(course_id=course.id, lesson_no=3, title="Lekcija 3: Agenti u obrazovanju", content="...",
+                  posted_at=now - timedelta(days=2))
+    task = Assignment(course_id=course.id, title="Zadatak 1: Pregled literature",
+                      description="Pregled literature o agentima u obrazovanju. Oslanja se na lekciju 3.",
+                      due_at=now + timedelta(days=7), posted_at=now - timedelta(days=3))
     db.add_all([
         Announcement(course_id=course.id, title="Dobrodošli na kurs", body="Prvi termin je u ponedeljak.",
                      posted_at=now - timedelta(days=10)),
-        Material(course_id=course.id, lesson_no=1, title="Lekcija 1: Uvod", content="...",
-                 posted_at=now - timedelta(days=9)),
-        Material(course_id=course.id, lesson_no=2, title="Lekcija 2: LMS standardi", content="...",
-                 posted_at=now - timedelta(days=5)),
-        Material(course_id=course.id, lesson_no=3, title="Lekcija 3: Agenti u obrazovanju", content="...",
-                 posted_at=now - timedelta(days=2)),
-        Assignment(course_id=course.id, title="Zadatak 1: Pregled literature",
-                   description="Pregled literature o agentima u obrazovanju. Oslanja se na lekciju 3.",
-                   due_at=now + timedelta(days=7),
-                   posted_at=now - timedelta(days=3)),
+        l1, l2, l3, task,
+    ])
+    db.flush()
+    # the same relations the texts mention, as data: lessons build on each other, the task needs lesson 3
+    db.add_all([
+        LessonPrerequisite(material_id=l2.id, requires_material_id=l1.id),
+        LessonPrerequisite(material_id=l3.id, requires_material_id=l2.id),
+        AssignmentLesson(assignment_id=task.id, material_id=l3.id),
     ])
     # January registration is open now, February opens in a month
     january = ExamPeriod(code="JANUARY_2027", name="Januarski rok 2027",

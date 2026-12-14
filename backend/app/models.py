@@ -134,3 +134,21 @@ class ExamResult(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     grade: Mapped[int] = mapped_column(Integer)
     posted_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LessonPrerequisite(Base):
+    """A lesson builds on another one: lesson 4 requires lesson 3."""
+
+    __tablename__ = "lesson_prerequisites"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"), index=True)
+    requires_material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"))
+
+
+class AssignmentLesson(Base):
+    """An assignment needs a lesson: the structured version of 'zadatak se oslanja na lekciju 3'."""
+
+    __tablename__ = "assignment_lessons"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assignment_id: Mapped[int] = mapped_column(ForeignKey("assignments.id"), index=True)
+    material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"))
