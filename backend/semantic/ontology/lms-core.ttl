@@ -252,3 +252,56 @@ lms:onObject a owl:ObjectProperty ;
     rdfs:subPropertyOf prov:used ;
     rdfs:domain lms:Event ;
     rdfs:label "on object"@en .
+
+
+#################################################################
+# 3. Course data: what the knowledge graph holds about a course
+#################################################################
+
+lms:Grade a owl:Class ;
+    rdfs:label "assignment grade"@en , "ocena zadatka"@sr .
+
+lms:ExamResult a owl:Class ;
+    rdfs:label "exam result"@en , "rezultat ispita"@sr .
+
+lms:needsLesson a owl:ObjectProperty ;
+    rdfs:domain lms:Assignment ; rdfs:range lms:LearningMaterial ;
+    rdfs:label "needs lesson"@en ;
+    rdfs:comment "An assignment is done with the knowledge from a lesson. Through the property chain below, it also needs every lesson that lesson builds on."@en ;
+    owl:propertyChainAxiom ( lms:needsLesson lms:requiresLesson ) .
+
+lms:lessonNumber a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:LearningMaterial ; rdfs:range xsd:integer ;
+    rdfs:label "lesson number"@en .
+
+lms:dueAt a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:Assignment ; rdfs:range xsd:dateTime ;
+    rdfs:label "due at"@en .
+
+lms:registrationOpens a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:ExamPeriod ; rdfs:range xsd:dateTime ;
+    rdfs:label "registration opens"@en .
+
+lms:registrationCloses a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:ExamPeriod ; rdfs:range xsd:dateTime ;
+    rdfs:label "registration closes"@en .
+
+lms:registeredFor a owl:ObjectProperty ;
+    rdfs:domain lms:Student ; rdfs:range lms:Exam ;
+    rdfs:label "registered for"@en .
+
+lms:forAssignment a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:Grade ; rdfs:range lms:Assignment ;
+    rdfs:label "for assignment"@en .
+
+lms:forExam a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:ExamResult ; rdfs:range lms:Exam ;
+    rdfs:label "for exam"@en .
+
+lms:ofStudent a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:range lms:Student ;
+    rdfs:label "of student"@en .
+
+lms:gradeValue a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:range xsd:integer ;
+    rdfs:label "grade value"@en .
