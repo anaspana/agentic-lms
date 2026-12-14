@@ -16,6 +16,8 @@ A prototype Learning Management System in which an AI agent recommends and, with
 - `backend/evaluation/` – scenario generator, labeled dev/test sets (`data/`) and the evaluation runner
 - `backend/tests/` – end-to-end flow, process model and evaluation tests
 - `docs/evaluation.md` – how the dataset is built, metrics and baseline results
+- `frontend/` – React front end (Vite); every form is rendered from its description, see `docs/frontend.md`
+- `docs/frontend.md` – how the front end is built and what each page exposes
 - `docs/dnevnik.md` – weekly project journal (in Serbian)
 
 ## Running
@@ -30,6 +32,16 @@ pytest
 python -m evaluation.generate   # regenerate dev/test scenario sets
 python -m evaluation.run        # evaluate the baseline on dev (add --dataset evaluation/data/test.jsonl for test)
 ```
+
+The front end runs next to the backend, in a second terminal (needs Node.js 18 or newer):
+
+```bash
+cd frontend
+npm install          # first time only
+npm run dev          # http://localhost:5173
+```
+
+The front sends `/api` requests to the backend on port 8000, so start the backend first.
 
 For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and `pip install psycopg[binary]`).
 
@@ -56,7 +68,7 @@ Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data w
 2. ~~Error and reason codes instead of text~~ done
 3. ~~Exam process: periods, registration, results, student data in the state~~ done
 4. ~~General recommendation: intent, object description, reason code; across courses~~ done
-5. React front end whose pages expose their form description
+5. ~~React front end whose pages expose their form description~~ done, see `docs/frontend.md`
 6. Front-end automator that visibly carries out a recommendation (deterministic first, LLM for incomplete ones)
 7. LLM agent and MCP server
 8. External sources (exam dates) and reminders

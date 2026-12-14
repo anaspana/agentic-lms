@@ -119,7 +119,7 @@ can carry it out even without exact ids:
   "about": {"object": "exam", "period_code": "JANUARY_2027", "period_name": "Januarski rok 2027",
             "exam_at": "2027-01-19T10:00:00", "period_registration_closes": "2026-12-12T22:00:00"},
   "target": {"exam_id": 1},
-  "route": "/exams/1",
+  "route": "/courses/1/exams/1",
   "list_route": "/courses/1/exams",
   "deadline": "2026-12-12T22:00:00"
 }
