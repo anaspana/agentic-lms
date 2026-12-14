@@ -244,6 +244,9 @@ CONDITIONS = {
     "student_registered": lambda c: _exists(
         c.db, ExamRegistration, exam_id=c.params.get("exam_id"), user_id=c.params.get("student_id"),
     ),
+    "required_lesson_exists": lambda c: c.params.get("requires_lesson_no") is None
+    or (c.course is not None and _exists(c.db, Material, course_id=c.course.id,
+                                         lesson_no=c.params.get("requires_lesson_no"))),
     "grade_in_range": lambda c: 5 <= (c.params.get("grade") or 0) <= 10,
 }
 

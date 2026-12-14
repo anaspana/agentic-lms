@@ -247,6 +247,11 @@ p:code_REGISTRATION_CLOSED a lms:ErrorCode ;
     skos:notation "REGISTRATION_CLOSED" ;
     skos:prefLabel "Prijava ispita za ovaj rok nije otvorena."@sr .
 
+p:code_REQUIRED_LESSON_NOT_FOUND a lms:ErrorCode ;
+    skos:inScheme lms:Codes ;
+    skos:notation "REQUIRED_LESSON_NOT_FOUND" ;
+    skos:prefLabel "Lekcija na koju se materijal oslanja ne postoji na kursu."@sr .
+
 p:code_RESULT_NOT_POSTED a lms:ErrorCode ;
     skos:inScheme lms:Codes ;
     skos:notation "RESULT_NOT_POSTED" ;
@@ -327,6 +332,11 @@ p:cond_registered a lms:Condition ;
     rdfs:comment "The student is registered for this exam."@en ;
     lms:errorCode p:code_NOT_REGISTERED .
 
+p:cond_required_lesson_exists a lms:Condition ;
+    rdfs:label "required_lesson_exists" ;
+    rdfs:comment "The lesson a new material builds on, if one is given, exists in the course."@en ;
+    lms:errorCode p:code_REQUIRED_LESSON_NOT_FOUND .
+
 p:cond_result_exists a lms:Condition ;
     rdfs:label "result_exists" ;
     rdfs:comment "A result for this exam has been posted for the student."@en ;
@@ -401,7 +411,7 @@ p:post_grade a lms:ActivityType ;
 
 p:post_material a lms:ActivityType ;
     rdfs:label "post_material" ;
-    rdfs:comment "Publish material for a lesson."@en ;
+    rdfs:comment "Publish material for a lesson, optionally naming the lesson it builds on."@en ;
     lms:actsOn lms:Course ;
     lms:changesState true ;
     lms:hasRequirement [ a lms:Requirement ;
@@ -409,7 +419,10 @@ p:post_material a lms:ActivityType ;
             lms:requiresCondition p:cond_course_exists ],
         [ a lms:Requirement ;
             lms:order "2"^^xsd:positiveInteger ;
-            lms:requiresCondition p:cond_is_course_teacher ] ;
+            lms:requiresCondition p:cond_is_course_teacher ],
+        [ a lms:Requirement ;
+            lms:order "3"^^xsd:positiveInteger ;
+            lms:requiresCondition p:cond_required_lesson_exists ] ;
     lms:performedByRole lms:Teacher ;
     lms:xapiVerb <http://activitystrea.ms/schema/1.0/post> .
 

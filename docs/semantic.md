@@ -4,10 +4,14 @@ The semantic layer gives the LMS a formal, standards-based description of its pr
 and other tools can ask questions about it instead of reading code. It is the practical part of the project
 for the Semantic Web course, built on the same software as the SOTIS project.
 
-Done so far: the ontology of the process, generated from the process model, and the event log as linked
-data (PROV-O) and as xAPI statements.
-Next: a knowledge graph of the course data and a SPARQL tool for the agent, built together with the agent so
-its effect on recommendations can be measured.
+The semantic layer is how the agent sees the LMS, not an add-on next to it. When the agent has to recommend
+something to a student, the backend builds a knowledge graph of that student in that course (the ontology,
+the course data, the student's history as PROV-O), lets a reasoner add what follows, and reads the agent's
+context out of it with SPARQL. There is no switch to run the system without it.
+
+Its contribution is measured the way a core component's is in research, with an ablation study: in the
+evaluation only, the same agent is also given a flat context from the database, without the ontology, the
+relations and the inferences, and the difference in recommendation accuracy is attributed to the semantic layer.
 
 ## Files
 
@@ -22,6 +26,9 @@ its effect on recommendations can be measured.
 | `backend/semantic/queries/*.rq` | competency questions in SPARQL | hand |
 | `backend/semantic/query.py` | runs them and prints the answers | |
 | `backend/semantic/events.py` | the event log as PROV-O and as xAPI statements | |
+| `backend/semantic/graph.py` | the knowledge graph of one student in one course, with OWL RL reasoning | |
+| `backend/semantic/context.py` | the agent's context, read from the knowledge graph with SPARQL | |
+| `backend/semantic/queries/context/*.rq` | the SPARQL queries that build that context | hand |
 | `backend/semantic/ontology/catalog-v001.xml` | lets Protégé find the core ontology offline | |
 
 ```bash
@@ -167,6 +174,40 @@ mapping, the object type from the ADL activity types, the course is a grouping c
 extension records whether the user or the agent acted. The actor is identified by account id, not by name or
 e-mail. `GET /api/events/prov` returns the PROV-O graph in Turtle.
 
+## Knowledge graph and the agent's context
+
+`semantic/graph.py` builds, for one student in one course:
+
+| Part | From |
+|---|---|
+| core and process ontology | `lms-core.ttl`, `lms-process.ttl` |
+| course: lessons, announcements, assignments, exams and periods, with names, texts and dates (schema.org properties) | database |
+| relations: a lesson builds on a lesson (`lms:requiresLesson`), an assignment needs a lesson (`lms:needsLesson`) | database (`lesson_prerequisites`, `assignment_lessons`) |
+| the student: enrollment, grades, exam registrations and results | database |
+| the student's history | event log as PROV-O |
+
+Then an OWL RL reasoner (`owlrl`) expands it. Two rules matter most:
+
+- `lms:requiresLesson` is transitive: lesson 3 builds on 2, 2 on 1, so 3 builds on 1
+- `lms:needsLesson` has the property chain `needsLesson ∘ requiresLesson ⊑ needsLesson`: an assignment that
+  needs lesson 3 also needs every lesson 3 builds on
+
+In the demo data the assignment is stored as needing only lesson 3, and the graph knows it needs 1, 2 and 3.
+Building and reasoning takes about a quarter of a second.
+
+`semantic/context.py` runs the queries in `semantic/queries/context/` over that graph (enrollment,
+announcements with their text and when they were read, lessons with when they were downloaded and what they
+build on, assignments with deadline, submission, grade and the lessons they need, exams with period,
+registration window, registration and result) and returns plain data for the agent's prompt.
+`GET /api/courses/{id}/context` shows it.
+
+The teacher can give the relation when publishing a lesson: `post_material` has an optional
+`requires_lesson_no`, checked by the new condition `required_lesson_exists`.
+
+**Two implementations agree.** "Where is the student" is computed twice: in SQL by the backend
+(`build_state`) and in SPARQL over the knowledge graph (`state_from_context`). A test runs both on all 168
+evaluation scenarios and requires the same answer in each, which is strong evidence the graph is correct.
+
 ## Opening it in Protégé
 
 Open `backend/semantic/ontology/lms-process.ttl`. Protégé reads `catalog-v001.xml` in the same folder and loads
@@ -181,6 +222,6 @@ reasoner infers indirect lesson prerequisites.
 
 ## Next
 
-- knowledge graph from the database: courses, items, people, enrollments
-- lesson prerequisites (`lms:requiresLesson`) in the data
-- a SPARQL tool for the agent, and the comparison of recommendation accuracy with and without the graph
+- the LLM agent, whose prompt is the context from the knowledge graph
+- scenarios where the right answer depends on relations (a skipped prerequisite, an assignment that needs a
+  lesson the student does not have), and the ablation: the same agent with a flat context from the database

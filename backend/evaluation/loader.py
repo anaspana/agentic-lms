@@ -15,6 +15,7 @@ from app.db import Base, utcnow
 from app.models import (
     Announcement,
     Assignment,
+    AssignmentLesson,
     Course,
     Enrollment,
     Event,
@@ -23,6 +24,7 @@ from app.models import (
     ExamRegistration,
     ExamResult,
     Grade,
+    LessonPrerequisite,
     Material,
     Submission,
     User,
@@ -119,6 +121,13 @@ def load(scenario: dict) -> Loaded:
             db.add(ExamRegistration(exam_id=obj_id, user_id=student.id, created_at=ts))
         db.add(Event(user_id=student.id, actor="user", activity=act, course_id=course.id,
                      object_type=obj_type, object_id=obj_id, ts=ts))
+
+    # relations between items, where a scenario gives them
+    for it in scenario["items"]:
+        for earlier in it.get("requires", []):
+            db.add(LessonPrerequisite(material_id=ld.ids[it["key"]], requires_material_id=ld.ids[earlier]))
+        for lesson in it.get("needs", []):
+            db.add(AssignmentLesson(assignment_id=ld.ids[it["key"]], material_id=ld.ids[lesson]))
 
     for it in scenario["items"]:
         if it["type"] == "grade":

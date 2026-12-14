@@ -42,15 +42,19 @@ def _utc(ts) -> str:
     return ts.isoformat(timespec="seconds") + "Z"
 
 
-def _rows(db: Session, user_id: int | None):
+def _rows(db: Session, user_id: int | None, course_id: int | None = None):
     q = select(Event).order_by(Event.ts, Event.id)
     if user_id is not None:
         q = q.where(Event.user_id == user_id)
+    if course_id is not None:
+        q = q.where(Event.course_id == course_id)
     return list(db.execute(q).scalars())
 
 
-def events_graph(db: Session, user_id: int | None = None, mappings: dict | None = None) -> Graph:
-    """The event log (of one user, or everyone) as PROV-O, linked to the process ontology."""
+def events_graph(db: Session, user_id: int | None = None, mappings: dict | None = None,
+                 course_id: int | None = None) -> Graph:
+    """The event log (of one user, or everyone; of one course, or all) as PROV-O,
+    linked to the process ontology."""
     mappings = mappings or load_mappings()
     classes = {k: LMS[v.split(":", 1)[1]] for k, v in mappings["object_classes"].items()}
     roles = {k: LMS[v.split(":", 1)[1]] for k, v in mappings["actor_classes"].items()}
@@ -62,7 +66,7 @@ def events_graph(db: Session, user_id: int | None = None, mappings: dict | None 
     g.add((AGENT, RDFS.label, Literal(PLATFORM + " agent")))
     people = set()
 
-    for e in _rows(db, user_id):
+    for e in _rows(db, user_id, course_id):
         ev, person = event_iri(e.id), person_iri(e.user_id)
         people.add(e.user_id)
         g.add((ev, RDF.type, LMS.Event))

@@ -60,6 +60,7 @@ For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and
 | `POST /api/forms/{name}` | execute a form; `actor` is `user` or `agent`; process preconditions are enforced |
 | `GET /api/courses/{id}/state` | derived state of the student in a course |
 | `GET /api/courses/{id}/next` | general recommendation for one course: intent, reason code, object description, exact target and pages |
+| `GET /api/courses/{id}/context` | what the agent knows about the student in this course, read from the knowledge graph |
 | `GET /api/next` | recommendation across all enrolled courses (`top`) and per course |
 | `GET /api/events` | the user's event log |
 | `GET /api/events/xapi` | the user's event log as xAPI statements |
