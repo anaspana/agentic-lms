@@ -1,0 +1,254 @@
+@prefix lms:    <https://anaspana.github.io/agentic-lms/ontology#> .
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov:   <http://www.w3.org/ns/prov#> .
+@prefix schema: <https://schema.org/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+# Core vocabulary of the agentic LMS, written by hand.
+#
+# Two parts:
+#   1. process vocabulary: what a process model is made of (activity types, conditions,
+#      requirements, state variables, recommendation rules, codes). The concrete process
+#      is generated from backend/process/course_lifecycle.yaml into lms-process.ttl.
+#   2. domain vocabulary: courses, materials, exams, people and log events, aligned with
+#      schema.org, PROV-O and xAPI so the knowledge graph can be read by other tools.
+
+<https://anaspana.github.io/agentic-lms/ontology>
+    a owl:Ontology ;
+    rdfs:label "Agentic LMS core ontology"@en , "Osnovna ontologija agentskog LMS-a"@sr ;
+    dcterms:creator "Ana Spanović" ;
+    owl:versionInfo "1.0" ;
+    rdfs:comment "Vocabulary for describing the process of an LMS and the events in it, so an agent can reason about where a student is and what is allowed next."@en .
+
+
+#################################################################
+# 1. Process vocabulary
+#################################################################
+
+lms:ProcessModel a owl:Class ;
+    rdfs:label "process model"@en , "model procesa"@sr ;
+    rdfs:comment "A declarative description of a business process: its activity types, conditions and recommendation rules."@en .
+
+lms:ActivityType a owl:Class ;
+    rdfs:label "activity type"@en , "vrsta aktivnosti"@sr ;
+    rdfs:comment "Something a user can do in the LMS, such as submitting an assignment. Each occurrence in the event log is an lms:Event of one activity type."@en .
+
+lms:Condition a owl:Class ;
+    rdfs:label "condition"@en , "uslov"@sr ;
+    rdfs:comment "A yes/no question about the data, such as 'the deadline has not passed'. How it is checked lives in the backend's condition library."@en .
+
+lms:Requirement a owl:Class ;
+    rdfs:label "requirement"@en , "preduslov"@sr ;
+    rdfs:comment "One condition an activity type requires, at a position. Conditions are checked in order and the first that fails is reported."@en .
+
+lms:StateVariable a owl:Class ;
+    rdfs:label "state variable"@en , "promenljiva stanja"@sr ;
+    rdfs:comment "Part of a student's derived state in a course, computed from the event log and the course content."@en .
+
+lms:RecommendationRule a owl:Class ;
+    rdfs:label "recommendation rule"@en , "pravilo preporuke"@sr ;
+    rdfs:comment "If its state variable says something is pending, recommend its activity. Rules are tried by priority."@en .
+
+lms:Code a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "code"@en , "šifra"@sr ;
+    rdfs:comment "A code the API returns instead of text. Its skos:notation is the code itself and skos:prefLabel its message in each language."@en .
+
+lms:ErrorCode a owl:Class ; rdfs:subClassOf lms:Code ;
+    rdfs:label "error code"@en , "šifra greške"@sr .
+
+lms:ReasonCode a owl:Class ; rdfs:subClassOf lms:Code ;
+    rdfs:label "reason code"@en , "šifra razloga"@sr .
+
+lms:Codes a skos:ConceptScheme ;
+    rdfs:label "LMS codes"@en , "Šifrarnik LMS-a"@sr .
+
+# --- process properties ---
+
+lms:hasActivityType a owl:ObjectProperty ;
+    rdfs:domain lms:ProcessModel ; rdfs:range lms:ActivityType ;
+    rdfs:label "has activity type"@en .
+
+lms:hasRecommendationRule a owl:ObjectProperty ;
+    rdfs:domain lms:ProcessModel ; rdfs:range lms:RecommendationRule ;
+    rdfs:label "has recommendation rule"@en .
+
+lms:idleReason a owl:ObjectProperty ;
+    rdfs:domain lms:ProcessModel ; rdfs:range lms:ReasonCode ;
+    rdfs:label "idle reason"@en ;
+    rdfs:comment "Reason given when no rule applies."@en .
+
+lms:performedByRole a owl:ObjectProperty ;
+    rdfs:domain lms:ActivityType ;
+    rdfs:label "performed by role"@en ;
+    rdfs:comment "The class of person who performs the activity (lms:Student or lms:Teacher). The value is a class, which OWL 2 allows through punning."@en .
+
+lms:actsOn a owl:ObjectProperty ;
+    rdfs:domain lms:ActivityType ;
+    rdfs:label "acts on"@en ;
+    rdfs:comment "The class of object the activity works on, e.g. lms:Assignment."@en .
+
+lms:changesState a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:ActivityType ; rdfs:range xsd:boolean ;
+    rdfs:label "changes state"@en ;
+    rdfs:comment "True if the activity changes data. The agent asks the user to confirm such activities."@en .
+
+lms:hasRequirement a owl:ObjectProperty ;
+    rdfs:domain lms:ActivityType ; rdfs:range lms:Requirement ;
+    rdfs:label "has requirement"@en .
+
+lms:requiresCondition a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:Requirement ; rdfs:range lms:Condition ;
+    rdfs:label "requires condition"@en .
+
+lms:order a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "order"@en ;
+    rdfs:comment "Position of a requirement in its activity's check list, starting at 1."@en .
+
+lms:errorCode a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:Condition ; rdfs:range lms:ErrorCode ;
+    rdfs:label "error code"@en .
+
+lms:xapiVerb a owl:ObjectProperty ;
+    rdfs:domain lms:ActivityType ;
+    rdfs:label "xAPI verb"@en ;
+    rdfs:comment "The xAPI verb an event of this type is reported with."@en .
+
+lms:priority a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:RecommendationRule ; rdfs:range xsd:positiveInteger ;
+    rdfs:label "priority"@en ;
+    rdfs:comment "1 is tried first."@en .
+
+lms:recommends a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:RecommendationRule ; rdfs:range lms:ActivityType ;
+    rdfs:label "recommends"@en .
+
+lms:pickFrom a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:RecommendationRule ; rdfs:range lms:StateVariable ;
+    rdfs:label "pick from"@en ;
+    rdfs:comment "The rule fires when this list is not empty; its first item is the object."@en .
+
+lms:unless a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:RecommendationRule ; rdfs:range lms:StateVariable ;
+    rdfs:label "unless"@en ;
+    rdfs:comment "The rule fires when this flag is false."@en .
+
+lms:reason a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:RecommendationRule ; rdfs:range lms:ReasonCode ;
+    rdfs:label "reason"@en .
+
+lms:describedBy a owl:DatatypeProperty ;
+    rdfs:label "described by"@en ;
+    rdfs:comment "Attribute path that identifies an object without its id, e.g. 'period.name' for an exam. Set on domain classes."@en .
+
+lms:listPage a owl:DatatypeProperty ;
+    rdfs:label "list page"@en ;
+    rdfs:comment "Front-end page that lists objects of this class."@en .
+
+lms:formParameter a owl:DatatypeProperty ;
+    rdfs:label "form parameter"@en ;
+    rdfs:comment "Name of the form field that carries this object's id."@en .
+
+
+#################################################################
+# 2. Domain vocabulary
+#################################################################
+
+lms:Person a owl:Class ;
+    rdfs:subClassOf schema:Person , prov:Person ;
+    rdfs:label "person"@en , "osoba"@sr .
+
+lms:Student a owl:Class ; rdfs:subClassOf lms:Person ;
+    rdfs:label "student"@en , "student"@sr .
+
+lms:Teacher a owl:Class ; rdfs:subClassOf lms:Person ;
+    rdfs:label "teacher"@en , "nastavnik"@sr .
+
+lms:Student owl:disjointWith lms:Teacher .
+
+lms:AIAgent a owl:Class ;
+    rdfs:subClassOf prov:SoftwareAgent ;
+    rdfs:label "AI agent"@en , "AI agent"@sr ;
+    rdfs:comment "Software that performs activities on a person's behalf (prov:actedOnBehalfOf)."@en .
+
+lms:Course a owl:Class ;
+    rdfs:subClassOf schema:Course ;
+    rdfs:label "course"@en , "kurs"@sr .
+
+lms:CourseItem a owl:Class ;
+    rdfs:label "course item"@en , "sadržaj kursa"@sr ;
+    rdfs:comment "Anything published in a course."@en .
+
+lms:Announcement a owl:Class ;
+    rdfs:subClassOf lms:CourseItem , schema:CreativeWork ;
+    rdfs:label "announcement"@en , "obaveštenje"@sr .
+
+lms:LearningMaterial a owl:Class ;
+    rdfs:subClassOf lms:CourseItem , schema:LearningResource ;
+    rdfs:label "learning material"@en , "materijal za učenje"@sr .
+
+lms:Assignment a owl:Class ;
+    rdfs:subClassOf lms:CourseItem , schema:LearningResource ;
+    rdfs:label "assignment"@en , "zadatak"@sr .
+
+lms:Exam a owl:Class ;
+    rdfs:subClassOf lms:CourseItem , schema:EducationEvent ;
+    rdfs:label "exam"@en , "ispit"@sr .
+
+lms:ExamPeriod a owl:Class ;
+    rdfs:subClassOf schema:Event ;
+    rdfs:label "exam period"@en , "ispitni rok"@sr .
+
+lms:Event a owl:Class ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:label "logged event"@en , "događaj u logu"@sr ;
+    rdfs:comment "One entry of the event log: one occurrence of an activity type. Its time is prov:startedAtTime, the person prov:wasAssociatedWith, the object prov:used."@en .
+
+# --- domain properties ---
+
+lms:inCourse a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:CourseItem ; rdfs:range lms:Course ;
+    rdfs:label "in course"@en .
+
+lms:taughtBy a owl:ObjectProperty ;
+    rdfs:domain lms:Course ; rdfs:range lms:Teacher ;
+    rdfs:subPropertyOf schema:instructor ;
+    rdfs:label "taught by"@en .
+
+lms:enrolledIn a owl:ObjectProperty ;
+    rdfs:domain lms:Student ; rdfs:range lms:Course ;
+    rdfs:label "enrolled in"@en .
+
+lms:inPeriod a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:Exam ; rdfs:range lms:ExamPeriod ;
+    rdfs:label "in period"@en .
+
+lms:requiresLesson a owl:ObjectProperty , owl:TransitiveProperty ;
+    rdfs:domain lms:LearningMaterial ; rdfs:range lms:LearningMaterial ;
+    rdfs:label "requires lesson"@en ;
+    rdfs:comment "One lesson builds on another. Transitive, so a reasoner infers indirect prerequisites."@en .
+
+lms:ofActivityType a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain lms:Event ; rdfs:range lms:ActivityType ;
+    rdfs:label "of activity type"@en .
+
+lms:performedBy a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:wasAssociatedWith ;
+    rdfs:domain lms:Event ;
+    rdfs:label "performed by"@en ;
+    rdfs:comment "Who carried the event out: the person, or the AI agent acting on their behalf."@en .
+
+lms:onBehalfOf a owl:ObjectProperty ;
+    rdfs:domain lms:Event ; rdfs:range lms:Person ;
+    rdfs:label "on behalf of"@en ;
+    rdfs:comment "The person the event was done for. Equal to performedBy unless an agent did it."@en .
+
+lms:onObject a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain lms:Event ;
+    rdfs:label "on object"@en .
