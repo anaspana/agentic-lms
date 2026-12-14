@@ -3,6 +3,7 @@ import secrets
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,6 +27,7 @@ from .models import (
 )
 from .process_model import MODEL, build_state
 from .recommendation import for_course, for_user
+from semantic.events import events_graph, xapi_statements
 
 Base.metadata.create_all(engine)
 check_messages(MODEL)
@@ -192,6 +194,18 @@ def next_action(course_id: int, user: User = Depends(current_user), db: Session 
 def next_for_user(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """What to do next across all enrolled courses: the most important one first, then each course."""
     return for_user(db, user.id)
+
+
+@app.get("/api/events/xapi")
+def events_xapi(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The user's event log as xAPI statements."""
+    return xapi_statements(db, user.id)
+
+
+@app.get("/api/events/prov")
+def events_prov(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The user's event log as RDF (PROV-O, linked to the process ontology), in Turtle."""
+    return Response(events_graph(db, user.id).serialize(format="turtle"), media_type="text/turtle")
 
 
 @app.get("/api/events")

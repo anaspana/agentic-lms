@@ -31,3 +31,11 @@ xapi_verbs:
   view_exam_result: http://id.tincanapi.com/verb/viewed
   schedule_exam: http://activitystrea.ms/schema/1.0/schedule
   post_exam_result: http://adlnet.gov/expapi/verbs/scored
+
+# Object type -> xAPI activity type, from the ADL vocabulary (adlnet.gov/expapi/activities).
+# An announcement has none that fits, and in xAPI the type is optional.
+xapi_activity_types:
+  course: http://adlnet.gov/expapi/activities/course
+  material: http://adlnet.gov/expapi/activities/file
+  assignment: http://adlnet.gov/expapi/activities/assessment
+  exam: http://adlnet.gov/expapi/activities/assessment
