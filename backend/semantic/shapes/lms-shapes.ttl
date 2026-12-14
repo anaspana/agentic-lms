@@ -1,0 +1,104 @@
+@prefix lms:  <https://anaspana.github.io/agentic-lms/ontology#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+# SHACL shapes: what a well-formed process description must look like.
+# The ontology says what things mean; these shapes say what must be there.
+# Run them with: python -m semantic.validate
+
+lms:ActivityTypeShape a sh:NodeShape ;
+    sh:targetClass lms:ActivityType ;
+    sh:property [
+        sh:path lms:performedByRole ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( lms:Student lms:Teacher ) ;
+        sh:message "An activity type is performed by exactly one role, student or teacher." ;
+    ] , [
+        sh:path lms:actsOn ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "An activity type acts on exactly one kind of object." ;
+    ] , [
+        sh:path lms:changesState ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+        sh:message "An activity type says whether it changes state, so the agent knows when to ask for confirmation." ;
+    ] , [
+        sh:path lms:hasRequirement ;
+        sh:minCount 1 ; sh:class lms:Requirement ;
+        sh:message "An activity type has at least one requirement." ;
+    ] , [
+        sh:path lms:xapiVerb ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+        sh:message "An activity type maps to exactly one xAPI verb." ;
+    ] ;
+    # requirement positions of one activity type are unique
+    sh:sparql [
+        sh:message "Two requirements of {$this} share position {?pos}." ;
+        sh:select """
+            PREFIX lms: <https://anaspana.github.io/agentic-lms/ontology#>
+            SELECT $this ?pos WHERE {
+                $this lms:hasRequirement ?a , ?b .
+                ?a lms:order ?pos . ?b lms:order ?pos .
+                FILTER (?a != ?b)
+            }""" ;
+    ] .
+
+lms:RequirementShape a sh:NodeShape ;
+    sh:targetClass lms:Requirement ;
+    sh:property [
+        sh:path lms:requiresCondition ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:class lms:Condition ;
+    ] , [
+        sh:path lms:order ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:positiveInteger ;
+    ] .
+
+lms:ConditionShape a sh:NodeShape ;
+    sh:targetClass lms:Condition ;
+    sh:property [
+        sh:path lms:errorCode ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:class lms:ErrorCode ;
+        sh:message "A condition reports exactly one error code when it fails." ;
+    ] .
+
+lms:CodeShape a sh:NodeShape ;
+    sh:targetClass lms:Code ;
+    sh:property [
+        sh:path skos:notation ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:pattern "^[A-Z][A-Z0-9_]*$" ;
+        sh:message "A code's notation is written like DEADLINE_PASSED." ;
+    ] , [
+        sh:path skos:prefLabel ;
+        sh:qualifiedValueShape [ sh:languageIn ( "sr" ) ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:uniqueLang true ;
+        sh:message "Every code has a message in Serbian, and at most one per language." ;
+    ] .
+
+lms:RecommendationRuleShape a sh:NodeShape ;
+    sh:targetClass lms:RecommendationRule ;
+    sh:property [
+        sh:path lms:priority ; sh:minCount 1 ; sh:maxCount 1 ;
+    ] , [
+        sh:path lms:recommends ; sh:minCount 1 ; sh:maxCount 1 ; sh:class lms:ActivityType ;
+    ] , [
+        sh:path lms:reason ; sh:minCount 1 ; sh:maxCount 1 ; sh:class lms:ReasonCode ;
+    ] ;
+    # a rule needs exactly one trigger: a list to pick from, or a flag
+    sh:xone (
+        [ sh:path lms:pickFrom ; sh:minCount 1 ; sh:maxCount 1 ]
+        [ sh:path lms:unless ; sh:minCount 1 ; sh:maxCount 1 ]
+    ) ;
+    # recommendations are made to students, so a rule may only recommend what students do
+    sh:sparql [
+        sh:message "Rule {$this} recommends {?act}, which students cannot perform." ;
+        sh:select """
+            PREFIX lms: <https://anaspana.github.io/agentic-lms/ontology#>
+            SELECT $this ?act WHERE {
+                $this lms:recommends ?act .
+                FILTER NOT EXISTS { ?act lms:performedByRole lms:Student }
+            }""" ;
+    ] .
