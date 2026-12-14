@@ -18,6 +18,8 @@ A prototype Learning Management System in which an AI agent recommends and, with
 - `docs/evaluation.md` – how the dataset is built, metrics and baseline results
 - `frontend/` – React front end (Vite); every form is rendered from its description, see `docs/frontend.md`
 - `docs/frontend.md` – how the front end is built and what each page exposes
+- `backend/semantic/` – semantic layer: ontology generated from the process model, SHACL shapes, SPARQL competency questions
+- `docs/semantic.md` – the ontology, its alignment with standards, validation and reasoning
 - `docs/dnevnik.md` – weekly project journal (in Serbian)
 
 ## Running
@@ -31,6 +33,10 @@ pytest
 
 python -m evaluation.generate   # regenerate dev/test scenario sets
 python -m evaluation.run        # evaluate the baseline on dev (add --dataset evaluation/data/test.jsonl for test)
+
+python -m semantic.build        # regenerate the process ontology from the YAML
+python -m semantic.validate     # check it with SHACL
+python -m semantic.query        # answer the competency questions in SPARQL
 ```
 
 The front end runs next to the backend, in a second terminal (needs Node.js 18 or newer):
@@ -70,6 +76,7 @@ Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data w
 4. ~~General recommendation: intent, object description, reason code; across courses~~ done
 5. ~~React front end whose pages expose their form description~~ done, see `docs/frontend.md`
 6. Front-end automator that visibly carries out a recommendation (deterministic first, LLM for incomplete ones)
-7. LLM agent and MCP server
-8. External sources (exam dates) and reminders
-9. Evaluation runs and results
+7. Semantic layer: ~~process ontology from the YAML, SHACL, competency questions~~ done; knowledge graph of the data and a SPARQL tool for the agent next
+8. LLM agent and MCP server
+9. External sources (exam dates) and reminders
+10. Evaluation runs and results
