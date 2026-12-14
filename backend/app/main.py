@@ -27,6 +27,7 @@ from .models import (
 )
 from .process_model import MODEL, build_state
 from .recommendation import for_course, for_user
+from semantic.context import course_context
 from semantic.events import events_graph, xapi_statements
 
 Base.metadata.create_all(engine)
@@ -188,6 +189,14 @@ def next_action(course_id: int, user: User = Depends(current_user), db: Session 
     if db.get(Course, course_id) is None:
         raise HTTPException(404, {"code": Code.COURSE_NOT_FOUND})
     return for_course(db, user.id, course_id)
+
+
+@app.get("/api/courses/{course_id}/context")
+def course_knowledge(course_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """What the agent knows about the student in this course, read from the knowledge graph."""
+    if db.get(Course, course_id) is None:
+        raise HTTPException(404, {"code": Code.COURSE_NOT_FOUND})
+    return course_context(db, user.id, course_id)
 
 
 @app.get("/api/next")

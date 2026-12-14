@@ -1,0 +1,17 @@
+# Exams of the course with their period, registration window, the student's registration
+# and result, and whether the result was seen. Bound: ?student, ?course
+PREFIX lms:    <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX p:      <https://anaspana.github.io/agentic-lms/process#>
+PREFIX prov:   <http://www.w3.org/ns/prov#>
+PREFIX schema: <https://schema.org/>
+PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
+SELECT ?item ?period ?periodName ?opens ?closes ?examAt ?registered ?result ?resultSeen WHERE {
+    ?item a lms:Exam ; lms:inCourse ?course ; lms:inPeriod ?p ; schema:startDate ?examAt .
+    ?p skos:notation ?period ; schema:name ?periodName ;
+       lms:registrationOpens ?opens ; lms:registrationCloses ?closes .
+    BIND (EXISTS { ?student lms:registeredFor ?item } AS ?registered)
+    OPTIONAL { ?r a lms:ExamResult ; lms:forExam ?item ; lms:ofStudent ?student ; lms:gradeValue ?result }
+    BIND (EXISTS { ?v lms:ofActivityType p:view_exam_result ; lms:onObject ?item ; lms:onBehalfOf ?student }
+          AS ?resultSeen)
+}
+ORDER BY ?closes
