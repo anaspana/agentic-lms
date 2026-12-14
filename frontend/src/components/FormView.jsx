@@ -1,23 +1,77 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { notifyChanged, submitForm } from '../api.js'
 import { registerForm, unregisterForm } from '../automation/pageForms.js'
 import { useSession, useT } from '../context.jsx'
 
 const LONG_TEXT = new Set(['text', 'body', 'content'])
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Renders a form from the description the backend gives (GET /api/forms).
 // Fields whose value comes from the page (e.g. material_id from the URL) are passed in `known`
 // and are not shown; only the rest become inputs. No form is written by hand.
+//
+// The form also registers a handle for the automator: it can reveal the known fields, type
+// values into them so the user sees what is sent, and submit on the user's behalf.
 export default function FormView({ name, known = {}, submitLabel, onDone }) {
   const { forms } = useSession()
   const t = useT()
   const id = useId()
   const spec = forms[name]
+  const formRef = useRef(null)
   const [values, setValues] = useState({})
-  const [status, setStatus] = useState({ busy: false, error: null, done: false })
+  const valuesRef = useRef(values)
+  valuesRef.current = values
+  const [shown, setShown] = useState({}) // known fields the automator is showing, with typed text
+  const [status, setStatus] = useState({ busy: false, error: null })
+  const onDoneRef = useRef(onDone)
+  onDoneRef.current = onDone
+
+  const props = spec?.inputSchema.properties ?? {}
+  const fields = Object.keys(props).filter((f) => !(f in known))
+
+  const send = async (actor) => {
+    const params = { ...known }
+    for (const f of fields) {
+      const raw = valuesRef.current[f]
+      if (raw === undefined || raw === '') continue
+      params[f] = props[f].type === 'integer' ? Number(raw) : raw
+    }
+    setStatus({ busy: true, error: null })
+    try {
+      const res = await submitForm(name, params, actor)
+      setStatus({ busy: false, error: null })
+      setValues({})
+      setShown({})
+      onDoneRef.current?.(res.result)
+      notifyChanged()
+      return res.result
+    } catch (err) {
+      const error = err.detail ?? { code: 'INVALID_REQUEST' }
+      setStatus({ busy: false, error })
+      throw Object.assign(new Error(error.code), { detail: error })
+    }
+  }
+  const sendRef = useRef(send)
+  sendRef.current = send
 
   useEffect(() => {
     if (!spec) return undefined
+    const handle = {
+      element: () => formRef.current,
+      // fields the user still has to fill, required first
+      openFields: () => fields,
+      async typeKnown(delay = 35) {
+        for (const [field, value] of Object.entries(known)) {
+          const text = String(value)
+          for (let i = 1; i <= text.length; i++) {
+            setShown((s) => ({ ...s, [field]: text.slice(0, i) }))
+            await sleep(delay)
+          }
+        }
+      },
+      hide: () => setShown({}),
+      submit: (actor) => sendRef.current(actor),
+    }
     registerForm(id, {
       name: spec.name,
       title: spec.title,
@@ -25,40 +79,28 @@ export default function FormView({ name, known = {}, submitLabel, onDone }) {
       mutating: spec.mutating,
       inputSchema: spec.inputSchema,
       known,
-    })
+    }, handle)
     return () => unregisterForm(id)
     // known is rebuilt on every render, so compare it by value
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, spec, JSON.stringify(known)])
 
   if (!spec) return null
-
-  const props = spec.inputSchema.properties
   const required = new Set(spec.inputSchema.required)
-  const fields = Object.keys(props).filter((f) => !(f in known))
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault()
-    const params = { ...known }
-    for (const f of fields) {
-      const raw = values[f]
-      if (raw === undefined || raw === '') continue
-      params[f] = props[f].type === 'integer' ? Number(raw) : raw
-    }
-    setStatus({ busy: true, error: null, done: false })
-    try {
-      const res = await submitForm(name, params)
-      setStatus({ busy: false, error: null, done: true })
-      setValues({})
-      onDone?.(res.result)
-      notifyChanged()
-    } catch (err) {
-      setStatus({ busy: false, error: err.detail ?? { code: 'INVALID_REQUEST' }, done: false })
-    }
+    send('user').catch(() => {})
   }
 
   return (
-    <form className="form" data-form={name} onSubmit={submit}>
+    <form ref={formRef} className="form" data-form={name} onSubmit={submit}>
+      {Object.entries(shown).map(([f, text]) => (
+        <label key={f} className="field field-auto">
+          <span>{props[f]?.description ?? f}</span>
+          <input name={f} value={text} readOnly />
+        </label>
+      ))}
       {fields.map((f) => (
         <label key={f} className="field">
           <span>
