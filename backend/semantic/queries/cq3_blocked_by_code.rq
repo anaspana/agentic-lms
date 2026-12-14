@@ -1,0 +1,14 @@
+# CQ3: The backend answered NOT_ENROLLED. Which activities could have been blocked by that,
+# and who performs them?
+PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT DISTINCT ?activity ?role WHERE {
+    ?e skos:notation "NOT_ENROLLED" .
+    ?c lms:errorCode ?e .
+    ?a lms:hasRequirement/lms:requiresCondition ?c ;
+       rdfs:label ?activity ;
+       lms:performedByRole/rdfs:label ?role .
+    FILTER (lang(?role) = "en")
+}
+ORDER BY ?activity

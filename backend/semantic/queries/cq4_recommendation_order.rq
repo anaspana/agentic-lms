@@ -1,0 +1,15 @@
+# CQ4: In what order does the system consider what to recommend, and why?
+PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?priority ?activity ?trigger ?reason WHERE {
+    ?r a lms:RecommendationRule ;
+       lms:priority ?priority ;
+       lms:recommends/rdfs:label ?activity ;
+       lms:reason/skos:prefLabel ?reason .
+    OPTIONAL { ?r lms:pickFrom/rdfs:label ?pick }
+    OPTIONAL { ?r lms:unless/rdfs:label ?flag }
+    BIND (COALESCE(CONCAT("pending ", ?pick), CONCAT("not ", ?flag)) AS ?trigger)
+    FILTER (lang(?reason) = "sr")
+}
+ORDER BY ?priority

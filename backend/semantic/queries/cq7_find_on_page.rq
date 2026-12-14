@@ -1,0 +1,9 @@
+# CQ7: An automator has a general recommendation "register_exam". On which page does it
+# look for the exam, and by which attributes does it recognise it?
+PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX p:    <https://anaspana.github.io/agentic-lms/process#>
+SELECT ?listPage ?formParameter (GROUP_CONCAT(?attr; separator=", ") AS ?recognisedBy) WHERE {
+    p:register_exam lms:actsOn ?cls .
+    ?cls lms:listPage ?listPage ; lms:formParameter ?formParameter ; lms:describedBy ?attr .
+}
+GROUP BY ?listPage ?formParameter

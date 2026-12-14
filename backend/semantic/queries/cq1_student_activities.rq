@@ -1,0 +1,12 @@
+# CQ1: What can a student do, on what, and which of those need the student's confirmation?
+PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?activity ?object ?needsConfirmation WHERE {
+    ?a a lms:ActivityType ;
+       rdfs:label ?activity ;
+       lms:performedByRole lms:Student ;
+       lms:actsOn ?cls ;
+       lms:changesState ?needsConfirmation .
+    ?cls rdfs:label ?object . FILTER (lang(?object) = "en")
+}
+ORDER BY DESC(?needsConfirmation) ?activity
