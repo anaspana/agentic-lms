@@ -4,9 +4,10 @@ The semantic layer gives the LMS a formal, standards-based description of its pr
 and other tools can ask questions about it instead of reading code. It is the practical part of the project
 for the Semantic Web course, built on the same software as the SOTIS project.
 
-Part 1 (this document): the ontology of the process, generated from the process model.
-Part 2 (next): a knowledge graph of the actual data, with the event log in PROV-O and xAPI, and a SPARQL
-tool for the agent.
+Done so far: the ontology of the process, generated from the process model, and the event log as linked
+data (PROV-O) and as xAPI statements.
+Next: a knowledge graph of the course data and a SPARQL tool for the agent, built together with the agent so
+its effect on recommendations can be measured.
 
 ## Files
 
@@ -20,6 +21,7 @@ tool for the agent.
 | `backend/semantic/validate.py` | runs the shapes | |
 | `backend/semantic/queries/*.rq` | competency questions in SPARQL | hand |
 | `backend/semantic/query.py` | runs them and prints the answers | |
+| `backend/semantic/events.py` | the event log as PROV-O and as xAPI statements | |
 | `backend/semantic/ontology/catalog-v001.xml` | lets Protégé find the core ontology offline | |
 
 ```bash
@@ -27,6 +29,10 @@ cd backend
 python -m semantic.build      # regenerate lms-process.ttl from the YAML
 python -m semantic.validate   # SHACL check
 python -m semantic.query      # answer all competency questions (or: python -m semantic.query cq2)
+
+# with the event log from the database (after using the app or the automator)
+python -m semantic.validate --events
+python -m semantic.query --events cq8
 ```
 
 ## Why the ontology is generated from the YAML
@@ -116,6 +122,7 @@ Questions the ontology must be able to answer, each a SPARQL query in `backend/s
 | CQ5 | Which activities work with learning resources in the schema.org sense? |
 | CQ6 | With which xAPI verb is each kind of event reported, and which activities share a verb? |
 | CQ7 | For a general recommendation `register_exam`, on which page is the exam found and by which attributes is it recognised? |
+| CQ8 | What did the agent do on each student's behalf, on what, and which of those actions changed data, so the student had to confirm them? (needs `--events`) |
 
 CQ5 shows what the ontology adds: the process model never says "learning resource". The answer comes from the
 class hierarchy (`rdfs:subClassOf*`), so materials and assignments are found and announcements are not.
@@ -129,6 +136,37 @@ class hierarchy (`rdfs:subClassOf*`), so materials and assignments are found and
   `schema:LearningResource` from the property's domain. Part 2 uses this for the "student skipped a lesson"
   scenarios.
 
+## The event log as linked data
+
+`semantic/events.py` turns each row of the `events` table into an `lms:Event` (a `prov:Activity`):
+
+```turtle
+d:event/5 a lms:Event ;
+    lms:ofActivityType p:register_exam ;          # link to the process ontology
+    prov:startedAtTime "2026-12-14T12:19:16Z"^^xsd:dateTime ;
+    lms:onObject d:exam/1 ;
+    lms:onBehalfOf d:user/2 ;
+    lms:performedBy d:agent .
+
+d:agent a lms:AIAgent ;
+    prov:actedOnBehalfOf d:user/2 ;
+    prov:qualifiedDelegation [ a prov:Delegation ; prov:agent d:user/2 ; prov:hadActivity d:event/5 ] .
+```
+
+Because each event points to its activity type, questions can combine the data with the process: CQ8 lists
+what the agent did for a student and, from `lms:changesState`, which of those the student had confirmed. This is
+the transparency the SOTIS professor asked for, written down in W3C PROV.
+
+Two SHACL constraints check the data against the process:
+
+- the person an event was done for must have a role that can perform its activity type
+- an event performed by the agent must have a recorded delegation from that person, for that event
+
+The same log is also exported as xAPI statements (`GET /api/events/xapi`): the verb comes from the ontology's
+mapping, the object type from the ADL activity types, the course is a grouping context activity, and an
+extension records whether the user or the agent acted. The actor is identified by account id, not by name or
+e-mail. `GET /api/events/prov` returns the PROV-O graph in Turtle.
+
 ## Opening it in Protégé
 
 Open `backend/semantic/ontology/lms-process.ttl`. Protégé reads `catalog-v001.xml` in the same folder and loads
@@ -141,10 +179,8 @@ the shapes accept the ontology and catch a broken one, the competency questions 
 (requirement order, recommendation order, student activities), the class hierarchy answers CQ5, and the
 reasoner infers indirect lesson prerequisites.
 
-## Next (part 2)
+## Next
 
 - knowledge graph from the database: courses, items, people, enrollments
-- event log as `lms:Event` / `prov:Activity`, with `prov:actedOnBehalfOf` when the agent acted, and export as
-  xAPI statements
 - lesson prerequisites (`lms:requiresLesson`) in the data
 - a SPARQL tool for the agent, and the comparison of recommendation accuracy with and without the graph
