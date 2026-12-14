@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { api, formatDate } from '../api.js'
-import { aboutText } from '../components/RecommendationBar.jsx'
+import { aboutText } from '../describe.js'
+import { useAutomator } from '../automation/Automator.jsx'
 import { useSession, useT } from '../context.jsx'
 import { useLoad } from '../hooks.js'
 import { Page } from './common.jsx'
@@ -9,6 +10,7 @@ import { Page } from './common.jsx'
 export default function HomePage() {
   const { user } = useSession()
   const t = useT()
+  const { start, running } = useAutomator()
   const { data, loading, error } = useLoad(() => api('/next'), [])
 
   if (user.role !== 'student') {
@@ -30,7 +32,12 @@ export default function HomePage() {
             <span>{t(r.reason)}</span>
             {aboutText(r.about) && <span className="muted">{aboutText(r.about)}</span>}
             {r.deadline && <span className="muted">rok {formatDate(r.deadline)}</span>}
-            {r.route && <Link className="button small" to={r.route}>Otvori</Link>}
+            {r.route && (
+              <span className="row-actions">
+                <button className="small" onClick={() => start(r)} disabled={running}>Uradi</button>
+                <Link className="button small secondary" to={r.route}>Otvori</Link>
+              </span>
+            )}
           </li>
         ))}
       </ul>
