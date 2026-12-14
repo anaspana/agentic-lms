@@ -4,6 +4,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
 
 # SHACL shapes: what a well-formed process description must look like.
 # The ontology says what things mean; these shapes say what must be there.
@@ -100,5 +101,50 @@ lms:RecommendationRuleShape a sh:NodeShape ;
             SELECT $this ?act WHERE {
                 $this lms:recommends ?act .
                 FILTER NOT EXISTS { ?act lms:performedByRole lms:Student }
+            }""" ;
+    ] .
+
+# ---- event log (data) ----
+
+lms:EventShape a sh:NodeShape ;
+    sh:targetClass lms:Event ;
+    sh:property [
+        sh:path lms:ofActivityType ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:class lms:ActivityType ;
+        sh:message "Every logged event is of exactly one activity type from the process." ;
+    ] , [
+        sh:path prov:startedAtTime ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ;
+    ] , [
+        sh:path lms:onBehalfOf ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:class lms:Person ;
+    ] , [
+        sh:path lms:performedBy ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+    ] ;
+    # who acted must be allowed to perform this activity type
+    sh:sparql [
+        sh:message "Event {$this} of {?type} was done for {?person}, whose role cannot perform it." ;
+        sh:select """
+            PREFIX lms: <https://anaspana.github.io/agentic-lms/ontology#>
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            SELECT $this ?type ?person WHERE {
+                $this lms:ofActivityType ?type ; lms:onBehalfOf ?person .
+                ?type lms:performedByRole ?role .
+                FILTER NOT EXISTS { ?person a/rdfs:subClassOf* ?role }
+            }""" ;
+    ] ;
+    # an agent may act only through a recorded delegation from that person, for that event
+    sh:sparql [
+        sh:message "Event {$this} was performed by the agent without a delegation from {?person}." ;
+        sh:select """
+            PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+            PREFIX prov: <http://www.w3.org/ns/prov#>
+            SELECT $this ?person WHERE {
+                $this lms:performedBy ?agent ; lms:onBehalfOf ?person .
+                ?agent a lms:AIAgent .
+                FILTER NOT EXISTS {
+                    ?agent prov:qualifiedDelegation [ prov:agent ?person ; prov:hadActivity $this ]
+                }
             }""" ;
     ] .

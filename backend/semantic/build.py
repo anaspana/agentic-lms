@@ -130,11 +130,20 @@ def build(model: dict = MODEL, messages: dict = MESSAGES, mappings: dict | None 
     return g
 
 
-def full_graph() -> Graph:
-    """Core vocabulary plus the generated process, as one graph for queries and checks."""
+def full_graph(with_events: bool = False) -> Graph:
+    """Core vocabulary plus the generated process, as one graph for queries and checks.
+    With with_events, also the event log from the database the app is configured to use."""
     g = Graph()
     g.parse(ONTOLOGY_DIR / "lms-core.ttl")
     g.parse(OUTPUT)
+    if with_events:
+        from app.db import SessionLocal
+        from .events import events_graph
+        db = SessionLocal()
+        try:
+            g += events_graph(db)
+        finally:
+            db.close()
     return g
 
 

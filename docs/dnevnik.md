@@ -34,3 +34,5 @@ Napravila sam React front: prijava, kursevi, stranice sa spiskovima (obaveštenj
 ## Nedelja 11 (14.12. - 20.12.)
 
 Počela sam semantički sloj za predmet iz semantičkog veba. Napravila sam osnovnu ontologiju (klase za proces i za domen kursa, povezane sa schema.org, PROV-O, SKOS i xAPI) i generator koji iz YAML modela procesa pravi ontologiju procesa, tako da YAML ostaje jedini izvor istine. Ispravnost ontologije proveravam SHACL pravilima, a sedam kompetencijskih pitanja u SPARQL-u pokazuje šta se iz nje može saznati. Reasoner HermiT potvrđuje da je ontologija konzistentna.
+
+Napravila sam automatizator preporučene akcije na frontu. Na klik "Uradi umesto mene" otvara stranicu, objekat nalazi direktno ili po opisu na stranici sa spiskom, vidljivo popunjava formu, za akcije koje menjaju podatke traži potvrdu i izvršava ih kao agent, a panel u uglu pokazuje svaki korak. Za semantički deo event log se izvozi kao PROV-O graf povezan sa ontologijom procesa, u kom je zabeleženo kada je agent radio u ime studenta, i kao xAPI izjave. SHACL proverava da agent nikada ne deluje bez zabeleženog ovlašćenja.

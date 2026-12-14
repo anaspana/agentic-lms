@@ -62,6 +62,8 @@ For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and
 | `GET /api/courses/{id}/next` | general recommendation for one course: intent, reason code, object description, exact target and pages |
 | `GET /api/next` | recommendation across all enrolled courses (`top`) and per course |
 | `GET /api/events` | the user's event log |
+| `GET /api/events/xapi` | the user's event log as xAPI statements |
+| `GET /api/events/prov` | the user's event log as RDF (PROV-O, linked to the process ontology), Turtle |
 | `GET /api/exam-periods` | exam periods and whether registration is open |
 | `GET /api/messages?lang=sr` | message for every code, used by the front to show codes as text |
 
@@ -75,7 +77,7 @@ Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data w
 3. ~~Exam process: periods, registration, results, student data in the state~~ done
 4. ~~General recommendation: intent, object description, reason code; across courses~~ done
 5. ~~React front end whose pages expose their form description~~ done, see `docs/frontend.md`
-6. Front-end automator that visibly carries out a recommendation (deterministic first, LLM for incomplete ones)
+6. ~~Front-end automator that visibly carries out a recommendation~~ done, see `docs/frontend.md`; event log exported as PROV-O and xAPI
 7. Semantic layer: ~~process ontology from the YAML, SHACL, competency questions~~ done; knowledge graph of the data and a SPARQL tool for the agent next
 8. LLM agent and MCP server
 9. External sources (exam dates) and reminders

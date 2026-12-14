@@ -14,6 +14,11 @@ UNKNOWN_ACTIVITY: Nepoznata aktivnost.
 ACTIVITY_NOT_FOR_ROLE: Ova aktivnost nije dostupna za vašu ulogu.
 LANGUAGE_NOT_SUPPORTED: Traženi jezik nije podržan.
 
+# front-end automator
+NOT_FOUND_ON_PAGE: Agent nije pronašao objekat na stranici.
+AMBIGUOUS: Na stranici ima više objekata koji odgovaraju opisu, agent ne bira nasumično.
+FORM_NOT_ON_PAGE: Agent nije pronašao formu za ovu akciju na stranici.
+
 # process model: failed preconditions
 OBJECT_NOT_FOUND: Objekat ne postoji.
 NOT_ENROLLED: Niste upisani na kurs.

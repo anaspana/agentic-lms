@@ -1,7 +1,8 @@
 """Runs the competency questions (semantic/queries/*.rq) against the ontology.
 
-    python -m semantic.query            # all of them
+    python -m semantic.query            # all of them, on the ontology
     python -m semantic.query cq2        # the ones whose file name starts with cq2
+    python -m semantic.query --events   # also load the event log from the database (needed for cq8)
 """
 import sys
 from pathlib import Path
@@ -34,14 +35,16 @@ def question(name: str) -> str:
 def _short(v) -> str:
     s = "" if v is None else str(v)
     for prefix in ("https://anaspana.github.io/agentic-lms/ontology#",
-                   "https://anaspana.github.io/agentic-lms/process#"):
+                   "https://anaspana.github.io/agentic-lms/process#",
+                   "https://anaspana.github.io/agentic-lms/data/"):
         s = s.replace(prefix, "")
     return s
 
 
 def main() -> None:
-    g = full_graph()
-    wanted = sys.argv[1] if len(sys.argv) > 1 else ""
+    args = [a for a in sys.argv[1:] if a != "--events"]
+    g = full_graph(with_events="--events" in sys.argv)
+    wanted = args[0] if args else ""
     for path in sorted(QUERIES.glob(f"{wanted}*.rq")):
         cols, rows = run(path.name, g)
         widths = [max([len(c)] + [len(r[i]) for r in rows]) for i, c in enumerate(cols)]

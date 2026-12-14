@@ -62,8 +62,35 @@ without knowing its id.
 ## Recommendation bar
 
 Students see the most important next step on every page (`GET /api/next`), with the course, what it is about
-and the deadline. "Otvori" goes to the recommended page. For now the student carries the action out; the
-automator will do it visibly on their behalf.
+and the deadline. "Uradi umesto mene" hands it to the automator; "Otvori" only goes to the page. The start
+page has the same two buttons for each course.
+
+## Automator
+
+`src/automation/Automator.jsx` carries out a recommendation in front of the user. It is not an LLM: the
+general recommendation and the page's description of its forms are enough.
+
+1. **Open the page.** With the exact target it opens `route`. Otherwise, or when the user picks "po opisu sa
+   spiska", it opens `list_route` and finds the object from `about` (`src/automation/findOnPage.js`): an item
+   matches when every attribute it shares with `about` is equal (`data-period-code="JANUARY_2027"`). If no item
+   or more than one item matches, it stops instead of guessing.
+2. **Find the form** for the recommended activity among the forms the page registered (`pageForms.js`).
+3. **Fill it visibly.** The known values (the ids from the page) are typed into highlighted read-only fields,
+   so the user sees what will be sent.
+4. **Ask for confirmation** if the activity changes data (`mutating`). Fields the user should fill, such as
+   the solution text of an assignment, stay open; the agent never writes them. Cancelling sends nothing.
+5. **Submit as the agent** (`actor: "agent"`), so the event log records who acted.
+
+A panel in the corner lists these steps as they happen and shows the result or the error, in Serbian.
+Reading actions (open an announcement, download a material) run without confirmation but just as visibly,
+and the download really saves the file, as the professor described.
+
+Each `FormView` registers a handle next to its description: `typeKnown()`, `hide()`, `submit(actor)` and
+`openFields()`. The automator uses only these and the page description, so a new form works with it
+without changes.
+
+`frontend/e2e/automator_e2e.py` tests this in a real browser (Playwright): exact pages, finding by
+description, one cancelled and several confirmed actions, and the event log at the end.
 
 ## Notes
 

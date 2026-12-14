@@ -1,6 +1,7 @@
 """Checks the ontology against the SHACL shapes.
 
-    python -m semantic.validate
+    python -m semantic.validate            # the ontology
+    python -m semantic.validate --events   # the ontology and the event log in the database
 """
 import sys
 from pathlib import Path
@@ -22,7 +23,7 @@ def validate(data: Graph | None = None) -> tuple[bool, str]:
 
 
 def main() -> None:
-    conforms, text = validate()
+    conforms, text = validate(full_graph(with_events="--events" in sys.argv))
     print(text)
     sys.exit(0 if conforms else 1)
 
