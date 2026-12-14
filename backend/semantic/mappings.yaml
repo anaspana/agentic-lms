@@ -1,0 +1,33 @@
+# How the process model maps to the ontology and to outside vocabularies.
+# The process model itself stays free of these details; build.py combines the two.
+
+# Object type in the process model -> class in lms-core.ttl
+object_classes:
+  course: lms:Course
+  announcement: lms:Announcement
+  material: lms:LearningMaterial
+  assignment: lms:Assignment
+  exam: lms:Exam
+
+# Actor in the process model -> class in lms-core.ttl
+actor_classes:
+  student: lms:Student
+  teacher: lms:Teacher
+
+# Activity -> xAPI verb. Sources: the ADL vocabulary (adlnet.gov/expapi/verbs),
+# Activity Streams 1.0 (activitystrea.ms), which xAPI allows, and the xAPI Registry
+# (id.tincanapi.com).
+xapi_verbs:
+  enroll_course: http://adlnet.gov/expapi/verbs/registered
+  read_announcement: http://activitystrea.ms/schema/1.0/read
+  download_material: http://id.tincanapi.com/verb/downloaded
+  submit_assignment: http://activitystrea.ms/schema/1.0/submit
+  view_grade: http://id.tincanapi.com/verb/viewed
+  post_announcement: http://activitystrea.ms/schema/1.0/post
+  post_material: http://activitystrea.ms/schema/1.0/post
+  post_grade: http://adlnet.gov/expapi/verbs/scored
+  register_exam: http://adlnet.gov/expapi/verbs/registered
+  cancel_exam_registration: http://activitystrea.ms/schema/1.0/cancel
+  view_exam_result: http://id.tincanapi.com/verb/viewed
+  schedule_exam: http://activitystrea.ms/schema/1.0/schedule
+  post_exam_result: http://adlnet.gov/expapi/verbs/scored

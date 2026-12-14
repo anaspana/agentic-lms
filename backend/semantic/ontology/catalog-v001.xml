@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Lets Protégé resolve the import of the core ontology from this folder, without internet. -->
+<catalog prefer="public" xmlns="urn:oasis:names:tc:entity:xmlns:xml:catalog">
+    <uri name="https://anaspana.github.io/agentic-lms/ontology" uri="lms-core.ttl"/>
+</catalog>
