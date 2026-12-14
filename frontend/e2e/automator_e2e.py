@@ -13,9 +13,6 @@ then by finding the object on a list page from its description. It cancels one a
 changes data and confirms the others. At the end every automated action must be in the
 event log as done by the agent.
 """
-import json
-import urllib.request
-
 from playwright.sync_api import sync_playwright
 
 BASE = "http://localhost:5173"
@@ -36,9 +33,13 @@ def automate(page, confirm=True):
     return intent
 
 
-def event_log(token):
-    req = urllib.request.Request(f"{BASE}/api/events", headers={"Authorization": f"Bearer {token}"})
-    return json.load(urllib.request.urlopen(req))
+def event_log(page):
+    # read through the browser, which is already logged in, instead of a separate HTTP client
+    return page.evaluate("""async () => {
+        const token = localStorage.getItem('lms.token')
+        const res = await fetch('/api/events', { headers: { Authorization: `Bearer ${token}` } })
+        return res.json()
+    }""")
 
 
 def main():
@@ -51,8 +52,11 @@ def main():
         page.goto(BASE)
         page.click("text=Prijavi se")
         page.wait_for_selector("text=Zdravo")
-        token = page.evaluate("localStorage.getItem('lms.token')")
         page.goto(f"{BASE}/courses/1")
+        page.wait_for_selector("form[data-form=enroll_course], ul.cards")
+        if page.query_selector("form[data-form=enroll_course]") is None:
+            raise SystemExit("Ana je već upisana, baza nije sveža. Zaustavi backend, u folderu backend "
+                             "pokreni python -m app.seed, pa ponovo uvicorn app.main:app i ovaj test.")
         page.click("text=Upiši se")
         page.wait_for_selector("text=Obaveštenja")
 
@@ -71,9 +75,9 @@ def main():
         assert automate(page, confirm=False) == "submit_assignment"  # cancelled, nothing sent
         assert automate(page) == "submit_assignment"
         assert automate(page) == "register_exam"
+        log = [(e["activity"], e["actor"]) for e in event_log(page)]
         browser.close()
 
-    log = [(e["activity"], e["actor"]) for e in event_log(token)]
     assert log[0] == ("enroll_course", "user")
     assert all(actor == "agent" for _, actor in log[1:]), log
     assert [a for a, _ in log].count("submit_assignment") == 1  # the cancelled one left no trace
