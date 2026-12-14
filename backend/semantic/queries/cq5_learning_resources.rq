@@ -1,0 +1,13 @@
+# CQ5: Which activities work with learning resources in the schema.org sense?
+# Nothing in the process model says "learning resource": the answer comes from the
+# class hierarchy in the core ontology (LearningMaterial and Assignment are
+# subclasses of schema:LearningResource), followed with a property path.
+PREFIX lms:    <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <https://schema.org/>
+SELECT ?activity ?object WHERE {
+    ?a a lms:ActivityType ; rdfs:label ?activity ; lms:actsOn ?cls .
+    ?cls rdfs:subClassOf* schema:LearningResource ; rdfs:label ?object .
+    FILTER (lang(?object) = "en")
+}
+ORDER BY ?object ?activity

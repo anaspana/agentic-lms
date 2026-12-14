@@ -1,0 +1,13 @@
+# CQ2: In what order are the preconditions of registering for an exam checked,
+# and what does the student see when each one fails?
+PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX p:    <https://anaspana.github.io/agentic-lms/process#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?order ?condition ?code ?message WHERE {
+    p:register_exam lms:hasRequirement ?req .
+    ?req lms:order ?order ; lms:requiresCondition ?c .
+    ?c rdfs:label ?condition ; lms:errorCode ?e .
+    ?e skos:notation ?code ; skos:prefLabel ?message . FILTER (lang(?message) = "sr")
+}
+ORDER BY ?order

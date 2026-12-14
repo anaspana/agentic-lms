@@ -1,0 +1,8 @@
+# CQ6: With which xAPI verb is each kind of event reported, and which activities share a verb?
+PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?verb (GROUP_CONCAT(?activity; separator=", ") AS ?activities) WHERE {
+    ?a lms:xapiVerb ?verb ; rdfs:label ?activity .
+}
+GROUP BY ?verb
+ORDER BY ?verb
