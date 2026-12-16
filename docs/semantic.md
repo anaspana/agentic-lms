@@ -220,8 +220,9 @@ the shapes accept the ontology and catch a broken one, the competency questions 
 (requirement order, recommendation order, student activities), the class hierarchy answers CQ5, and the
 reasoner infers indirect lesson prerequisites.
 
-## Next
+## The agent
 
-- the LLM agent, whose prompt is the context from the knowledge graph
-- scenarios where the right answer depends on relations (a skipped prerequisite, an assignment that needs a
-  lesson the student does not have), and the ablation: the same agent with a flat context from the database
+The LLM agent (`backend/agent/`) gets this context, plus the process description from the ontology
+(`semantic/queries/context/process.rq`), in its prompt. How one recommendation flows through the graph and the
+agent is described in `docs/architecture.md`, and how the graph's contribution is measured in
+`docs/evaluation.md`.

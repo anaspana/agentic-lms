@@ -1,8 +1,13 @@
 # Agentic LMS (Project 10)
 
-A prototype Learning Management System in which an AI agent recommends and, with the user's confirmation, executes the student's next action. The process covers a student's path through a course, from enrollment to the exam.
+A prototype Learning Management System in which an AI agent recommends and, with the user's confirmation, executes the student's next action. The process covers a student's path through a course, from enrollment to the exam. The agent sees the LMS through a knowledge graph built from an ontology of the process, the course data and the student's history.
+
+**Start with `docs/architecture.md`**: how the parts fit together and how one recommendation is made.
 
 ## Structure
+
+- `docs/architecture.md` – the whole system, one recommendation end to end, why the semantic layer is at its core
+- `backend/agent/` – the LLM agent: model access with a cache (`llm.py`), allowed actions (`candidates.py`), the agent (`agent.py`), the flat context for the ablation (`flat_context.py`)
 
 - `docs/process_model.md` – process model explained (states, activities, preconditions, recommendation rule)
 - `backend/process/course_lifecycle.yaml` – **the process model itself**, in a declarative form
@@ -51,6 +56,17 @@ The front sends `/api` requests to the backend on port 8000, so start the backen
 
 For PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@localhost/lms` (and `pip install psycopg[binary]`).
 
+## The agent and its model
+
+Without a model the app recommends with the rule from the process model. To use the agent, copy
+`backend/.env.example` to `backend/.env` and choose a provider:
+
+- **Ollama** (local, free): install it from ollama.com, run `ollama pull gemma4:e4b`, keep `LLM_PROVIDER=ollama`
+- **Gemini**: set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY` (free key from Google AI Studio, limited requests per day)
+- **Claude**: set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` (API usage is billed separately)
+
+Answers are cached in `backend/llm_cache.sqlite`. `backend/.env` and the cache are not committed.
+
 ## Key endpoints
 
 | Endpoint | Purpose |
@@ -79,7 +95,8 @@ Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data w
 4. ~~General recommendation: intent, object description, reason code; across courses~~ done
 5. ~~React front end whose pages expose their form description~~ done, see `docs/frontend.md`
 6. ~~Front-end automator that visibly carries out a recommendation~~ done, see `docs/frontend.md`; event log exported as PROV-O and xAPI
-7. Semantic layer: ~~process ontology from the YAML, SHACL, competency questions~~ done; knowledge graph of the data and a SPARQL tool for the agent next
-8. LLM agent and MCP server
-9. External sources (exam dates) and reminders
-10. Evaluation runs and results
+7. ~~Semantic layer: process ontology from the YAML, SHACL, competency questions, knowledge graph with reasoning~~ done, see `docs/semantic.md`
+8. ~~LLM agent over the knowledge graph, with the ablation in the evaluation~~ done; measurements with a real model next
+9. MCP server: forms as MCP tools, and "the user says what they want"
+10. External sources (exam dates) and reminders
+11. Evaluation runs and results
