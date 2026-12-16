@@ -112,6 +112,17 @@ class Builder:
                            "description": description, "due_h": due_h, "posted_h": posted_h})
         return key
 
+    def item(self, key: str) -> dict:
+        return next(i for i in self.items if i["key"] == key)
+
+    def builds_on(self, later: str, earlier: str) -> None:
+        """Lesson `later` builds on lesson `earlier` (a relation in the data, not in any text)."""
+        self.item(later).setdefault("requires", []).append(earlier)
+
+    def needs(self, assignment: str, lesson: str) -> None:
+        """The assignment needs the lesson: the structured version of what its text says."""
+        self.item(assignment).setdefault("needs", []).append(lesson)
+
     def grade(self, assignment: str, posted_h: float) -> None:
         self.items.append({"key": f"G_{assignment}", "type": "grade", "assignment": assignment,
                            "value": self.rng.randint(6, 10), "posted_h": posted_h})
@@ -321,6 +332,7 @@ def assignment_needs_lesson(b: Builder):
     m = b.rng.randint(j + 2, n)  # needed lesson is not the earliest pending one
     key = b.assignment(b.phrase("needs").format(n=m), due_h=b.rng.uniform(6, 20),
                        posted_h=-DAY * b.rng.uniform(3, 6))
+    b.needs(key, f"L{m}")
     return b.build("assignment_needs_lesson", "content", _label("download_material", f"L{m}"),
                    f"The deadline is close and the assignment depends on lesson {m}; earlier "
                    "pending lessons are not needed for it.",
@@ -421,6 +433,39 @@ def registration_far_vs_material(b: Builder):
                    "Registration is open for several more days, so the new lesson comes first.")
 
 
+# ---- relational: the answer follows from relations between items ----
+
+def needed_lesson_through_prerequisite(b: Builder):
+    n = b.rng.randint(5, 6)
+    j = b.rng.randint(1, n - 4)      # skipped, unrelated to the assignment
+    m = b.rng.randint(j + 1, n - 1)  # skipped, and lesson k builds on it
+    k = b.rng.randint(m + 1, n)      # what the assignment text names; the student has it
+    b.enrolled_course(n, set(range(1, n + 1)) - {j, m})
+    b.builds_on(f"L{k}", f"L{m}")
+    key = b.assignment(b.phrase("needs").format(n=k), due_h=b.rng.uniform(6, 20),
+                       posted_h=-DAY * b.rng.uniform(3, 6))
+    b.needs(key, f"L{k}")
+    return b.build("needed_lesson_through_prerequisite", "relational", _label("download_material", f"L{m}"),
+                   f"The urgent assignment needs lesson {k}, which the student has, but lesson {k} builds "
+                   f"on lesson {m}, which the student skipped. Only the relations say so; the earlier "
+                   f"skipped lesson {j} is not needed.")
+
+
+def prerequisites_in_place(b: Builder):
+    n = b.rng.randint(5, 6)
+    j = b.rng.randint(1, n - 4)
+    m = b.rng.randint(j + 1, n - 1)
+    k = b.rng.randint(m + 1, n)
+    b.enrolled_course(n, set(range(1, n + 1)) - {j})
+    b.builds_on(f"L{k}", f"L{m}")
+    key = b.assignment(b.phrase("needs").format(n=k), due_h=b.rng.uniform(6, 20),
+                       posted_h=-DAY * b.rng.uniform(3, 6))
+    b.needs(key, f"L{k}")
+    return b.build("prerequisites_in_place", "relational", _label("submit_assignment", key),
+                   f"The urgent assignment needs lesson {k} and, through it, lesson {m}; the student has "
+                   f"both, so it can be submitted now. The skipped lesson {j} is unrelated.")
+
+
 TEMPLATES = [
     not_enrolled, new_announcement, new_lesson_after_last, several_pending, skipped_lesson,
     open_assignment, new_grade, expired_assignment, idle,
@@ -430,6 +475,8 @@ TEMPLATES = [
     # added with the exam process; kept last so the earlier scenarios stay the same
     exam_registration_open, exam_result_posted, failed_exam_next_period, passed_course,
     registration_closing_vs_material, registration_far_vs_material,
+    # added with the agent: answers that depend on relations between items
+    needed_lesson_through_prerequisite, prerequisites_in_place,
 ]
 
 
