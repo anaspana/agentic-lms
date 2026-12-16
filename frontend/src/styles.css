@@ -102,3 +102,10 @@ button.secondary, .button.secondary { background: var(--panel); color: var(--acc
 .auto-steps li.s-cancelled { text-decoration: line-through; }
 .auto-confirm { border-top: 1px solid var(--line); padding-top: 0.5rem; }
 .rec-why { font-size: 0.9rem; margin-top: 0.2rem; font-style: italic; }
+
+/* proposals from an agent outside the app */
+.proposals {
+  max-width: 820px; margin: 1rem auto 0; padding: 0.75rem 1rem;
+  background: var(--panel); border: 1px dashed var(--accent); border-radius: 8px;
+}
+.proposals .list li { padding: 0.5rem 0; }

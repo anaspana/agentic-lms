@@ -45,8 +45,11 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data
 }
 
-export function submitForm(name, params, actor = 'user') {
-  return api(`/forms/${name}`, { method: 'POST', body: { params, actor } })
+// pendingId: this submission confirms an agent's proposal (see backend/app/agent_routes.py)
+export function submitForm(name, params, actor = 'user', pendingId = null) {
+  const body = { params, actor }
+  if (pendingId != null) body.pending_id = pendingId
+  return api(`/forms/${name}`, { method: 'POST', body })
 }
 
 // Tells pages and the recommendation bar that data changed and they should reload.
