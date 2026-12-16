@@ -153,6 +153,19 @@ def print_report(name: str, dataset: Path, summary: dict) -> None:
         row(f"  {k}", s)
 
 
+def print_misses(results: list[dict]) -> None:
+    """What was expected, what came instead and, for the agent, its own explanation."""
+    misses = [r for r in results if not r["correct"]]
+    if not misses:
+        return
+    print(f"\nMisses ({len(misses)}):")
+    for r in misses:
+        show = lambda lab: f"{lab['activity'] or 'nothing'} {lab['object'] or ''}".strip()  # noqa: E731
+        print(f"  {r['id']}: expected {show(r['expected'])}, got {show(r['got'])}")
+        if r.get("explanation"):
+            print(f"      \"{r['explanation']}\"")
+
+
 def run(scenarios: list[dict], name: str, repeats: int = 1, llm=None, progress: bool = False) -> list[dict]:
     results = []
     for rep in range(repeats):
@@ -188,6 +201,7 @@ def main() -> None:
     results = run(scenarios, args.recommender, args.repeats, progress=args.recommender.startswith("agent"))
     summary = summarize(results)
     print_report(args.recommender, args.dataset, summary)
+    print_misses(results)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps({"recommender": args.recommender, "dataset": args.dataset.name,

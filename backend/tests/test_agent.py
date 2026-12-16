@@ -129,6 +129,7 @@ def test_ollama_request():
         assert req.url.path == "/api/chat"
         assert body["format"] == SCHEMA and body["stream"] is False
         assert body["options"] == {"temperature": 0.0, "seed": 3}
+        assert body["think"] is False
         assert body["messages"][0] == {"role": "system", "content": "S"}
     llm = OllamaLLM("gemma4:e4b", client=_client(check, {"message": {"content": '{"choice":"none"}'}}))
     assert llm.complete("S", "U", SCHEMA, sample=3) == '{"choice":"none"}'

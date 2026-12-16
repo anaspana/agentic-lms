@@ -70,7 +70,8 @@ def build_prompt(db: Session, user_id: int, course_id: int, variant: str, cands:
     }
     if process is not None:
         body["process"] = process
-    return json.dumps(body, ensure_ascii=False, indent=1)
+    # compact JSON: the same content in fewer tokens, which matters most for a model on a CPU
+    return json.dumps(body, ensure_ascii=False, separators=(",", ":"))
 
 
 def _fallback(db, user_id, course_id, why: str) -> dict:

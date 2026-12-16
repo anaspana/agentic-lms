@@ -3,7 +3,7 @@
     complete(system, user, schema, sample) -> JSON text
 
 Providers (set in backend/.env, never committed):
-    LLM_PROVIDER=ollama     LLM_MODEL=gemma4:e4b             (local, default model)
+    LLM_PROVIDER=ollama     LLM_MODEL=gemma4:e4b             (local, default model; LLM_THINK=false)
     LLM_PROVIDER=gemini     LLM_MODEL=gemini-flash-latest    GEMINI_API_KEY=...
     LLM_PROVIDER=anthropic  LLM_MODEL=claude-haiku-5-5       ANTHROPIC_API_KEY=...
 
@@ -45,8 +45,12 @@ def load_env(path: Path = BACKEND_DIR / ".env") -> None:
 
 class OllamaLLM:
     def __init__(self, model: str, url: str = "http://localhost:11434", temperature: float = 0.0,
-                 client: httpx.Client | None = None):
+                 think: bool = False, client: httpx.Client | None = None):
         self.name, self.model, self.url, self.temperature = "ollama", model, url.rstrip("/"), temperature
+        # thinking models (Gemma 4 among them) reason at length before answering, which on a CPU
+        # takes minutes; for picking one of a few candidates it is switched off by default
+        self.think = think
+        self.settings = {"temperature": temperature, "think": think}
         self.client = client or httpx.Client(timeout=600)
 
     def complete(self, system: str, user: str, schema: dict, sample: int = 0) -> str:
@@ -55,6 +59,7 @@ class OllamaLLM:
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "format": schema,  # Ollama constrains the output to this JSON schema
             "stream": False,
+            "think": self.think,
             "options": {"temperature": self.temperature, "seed": sample},
         }
         try:
@@ -132,7 +137,8 @@ class CachedLLM:
         self.last_seconds = 0.0
 
     def _key(self, system, user, schema, sample) -> str:
-        raw = json.dumps([self.name, self.model, system, user, schema, sample], ensure_ascii=False)
+        settings = getattr(self.inner, "settings", {})
+        raw = json.dumps([self.name, self.model, settings, system, user, schema, sample], ensure_ascii=False)
         return hashlib.sha256(raw.encode()).hexdigest()
 
     def complete(self, system: str, user: str, schema: dict, sample: int = 0) -> str:
@@ -160,7 +166,8 @@ def from_env(cache: bool = True):
     model = os.environ.get("LLM_MODEL") or DEFAULT_MODELS.get(provider)
     temperature = float(os.environ.get("LLM_TEMPERATURE", "0"))
     if provider == "ollama":
-        llm = OllamaLLM(model, os.environ.get("OLLAMA_URL", "http://localhost:11434"), temperature)
+        think = os.environ.get("LLM_THINK", "false").strip().lower() in ("1", "true", "yes")
+        llm = OllamaLLM(model, os.environ.get("OLLAMA_URL", "http://localhost:11434"), temperature, think)
     elif provider == "gemini":
         llm = GeminiLLM(model, os.environ["GEMINI_API_KEY"])
     elif provider == "anthropic":
