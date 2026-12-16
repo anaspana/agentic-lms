@@ -83,3 +83,12 @@ def state_from_context(ctx: dict, now_iso: str) -> dict:
                                   if e["result"] is not None and not e["result_seen"]],
         "passed": any((e["result"] or 0) >= 6 for e in ctx["exams"]),
     }
+
+
+def process_rules(g: Graph) -> list[dict]:
+    """The process's recommendation order and what each activity does, from the ontology."""
+    return [
+        {"priority": _v(r.priority), "activity": _v(r.activity), "when": _v(r.trigger),
+         "does": _v(r.description), "changes_data": _v(r.changesData)}
+        for r in _query(g, "process", {})
+    ]

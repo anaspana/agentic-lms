@@ -1,0 +1,11 @@
+# How the process orders recommendations, and what each activity does, from the process ontology.
+PREFIX lms:  <https://anaspana.github.io/agentic-lms/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?priority ?activity ?trigger ?description ?changesData WHERE {
+    ?r a lms:RecommendationRule ; lms:priority ?priority ; lms:recommends ?a .
+    ?a rdfs:label ?activity ; rdfs:comment ?description ; lms:changesState ?changesData .
+    OPTIONAL { ?r lms:pickFrom/rdfs:comment ?pick }
+    OPTIONAL { ?r lms:unless/rdfs:label ?flag }
+    BIND (COALESCE(?pick, CONCAT("the student is not ", ?flag)) AS ?trigger)
+}
+ORDER BY ?priority
