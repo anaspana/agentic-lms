@@ -8,3 +8,4 @@ pyyaml>=6.0
 rdflib>=7.0
 pyshacl>=0.26
 owlrl>=6.0
+mcp>=2.3
