@@ -13,6 +13,11 @@ INVALID_FIELD_TYPE: "Polje {field} mora biti tipa {type}."
 UNKNOWN_ACTIVITY: Nepoznata aktivnost.
 ACTIVITY_NOT_FOR_ROLE: Ova aktivnost nije dostupna za vašu ulogu.
 LANGUAGE_NOT_SUPPORTED: Traženi jezik nije podržan.
+AGENT_PROPOSAL: Agent predlaže ovu akciju na vaš zahtev.
+AGENT_NOT_CONFIGURED: Agent nije podešen, nedostaje jezički model.
+AGENT_GAVE_UP: Agent nije uspeo da izvrši zahtev. Pokušajte da ga napišete drugačije.
+UNKNOWN_TOOL: Agent je pokušao da koristi alat koji ne postoji.
+PENDING_NOT_FOUND: Predlog agenta ne postoji ili je već rešen.
 
 # front-end automator
 NOT_FOUND_ON_PAGE: Agent nije pronašao objekat na stranici.

@@ -16,6 +16,21 @@ p:code_ACTIVITY_NOT_FOR_ROLE a lms:ErrorCode ;
     skos:notation "ACTIVITY_NOT_FOR_ROLE" ;
     skos:prefLabel "Ova aktivnost nije dostupna za vašu ulogu."@sr .
 
+p:code_AGENT_GAVE_UP a lms:ErrorCode ;
+    skos:inScheme lms:Codes ;
+    skos:notation "AGENT_GAVE_UP" ;
+    skos:prefLabel "Agent nije uspeo da izvrši zahtev. Pokušajte da ga napišete drugačije."@sr .
+
+p:code_AGENT_NOT_CONFIGURED a lms:ErrorCode ;
+    skos:inScheme lms:Codes ;
+    skos:notation "AGENT_NOT_CONFIGURED" ;
+    skos:prefLabel "Agent nije podešen, nedostaje jezički model."@sr .
+
+p:code_AGENT_PROPOSAL a lms:ErrorCode ;
+    skos:inScheme lms:Codes ;
+    skos:notation "AGENT_PROPOSAL" ;
+    skos:prefLabel "Agent predlaže ovu akciju na vaš zahtev."@sr .
+
 p:code_FORM_NOT_FOR_ROLE a lms:ErrorCode ;
     skos:inScheme lms:Codes ;
     skos:notation "FORM_NOT_FOR_ROLE" ;
@@ -51,6 +66,11 @@ p:code_NOT_AUTHENTICATED a lms:ErrorCode ;
     skos:notation "NOT_AUTHENTICATED" ;
     skos:prefLabel "Niste prijavljeni."@sr .
 
+p:code_PENDING_NOT_FOUND a lms:ErrorCode ;
+    skos:inScheme lms:Codes ;
+    skos:notation "PENDING_NOT_FOUND" ;
+    skos:prefLabel "Predlog agenta ne postoji ili je već rešen."@sr .
+
 p:code_UNKNOWN_ACTIVITY a lms:ErrorCode ;
     skos:inScheme lms:Codes ;
     skos:notation "UNKNOWN_ACTIVITY" ;
@@ -60,6 +80,11 @@ p:code_UNKNOWN_FORM a lms:ErrorCode ;
     skos:inScheme lms:Codes ;
     skos:notation "UNKNOWN_FORM" ;
     skos:prefLabel "Nepoznata forma."@sr .
+
+p:code_UNKNOWN_TOOL a lms:ErrorCode ;
+    skos:inScheme lms:Codes ;
+    skos:notation "UNKNOWN_TOOL" ;
+    skos:prefLabel "Agent je pokušao da koristi alat koji ne postoji."@sr .
 
 p:course_lifecycle a lms:ProcessModel ;
     rdfs:label "course_lifecycle" ;

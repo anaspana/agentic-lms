@@ -8,9 +8,11 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import agent_routes
 from .codes import MESSAGES, Code, check_messages
 from .db import Base, engine, get_db, utcnow
 from .forms import FORMS, FormError, execute_form
+from .models import Session as LoginSession
 from .models import (
     Announcement,
     Assignment,
@@ -65,7 +67,8 @@ def current_user(
     db: Session = Depends(get_db),
 ) -> User:
     token = creds.credentials if creds else ""
-    user = db.execute(select(User).where(User.token == token)).scalar_one_or_none() if token else None
+    user = db.execute(select(User).join(LoginSession, LoginSession.user_id == User.id)
+                      .where(LoginSession.token == token)).scalar_one_or_none() if token else None
     if user is None:
         raise HTTPException(401, {"code": Code.NOT_AUTHENTICATED})
     return user
@@ -80,9 +83,10 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.execute(select(User).where(User.email == body.email)).scalar_one_or_none()
     if user is None or user.password != body.password:
         raise HTTPException(401, {"code": Code.INVALID_CREDENTIALS})
-    user.token = secrets.token_hex(16)
+    token = secrets.token_hex(16)
+    db.add(LoginSession(token=token, user_id=user.id))
     db.commit()
-    return {"token": user.token, "user": {"id": user.id, "name": user.name, "role": user.role}}
+    return {"token": token, "user": {"id": user.id, "name": user.name, "role": user.role}}
 
 
 @app.get("/api/me")
@@ -180,16 +184,26 @@ def messages(lang: str = "sr"):
 class FormIn(BaseModel):
     params: dict = {}
     actor: str = "user"  # "user" | "agent"
+    pending_id: int | None = None  # set when this submission confirms an agent's proposal
 
 
 @app.post("/api/forms/{name}")
 def submit_form(name: str, body: FormIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if body.actor not in ("user", "agent"):
         raise HTTPException(422, {"code": Code.INVALID_ACTOR})
+    pending = None
+    if body.pending_id is not None:
+        pending = agent_routes.confirm(db, user, body.pending_id, name, body.params)
     try:
-        return {"ok": True, "result": execute_form(db, user, name, body.params, actor=body.actor)}
+        result = execute_form(db, user, name, body.params, actor=body.actor)
     except FormError as e:
         raise HTTPException(e.status, e.detail())
+    if pending is not None:
+        agent_routes.mark(db, pending, "confirmed")
+    return {"ok": True, "result": result}
+
+
+app.include_router(agent_routes.make_router(current_user))
 
 
 @app.get("/api/courses/{course_id}/state")

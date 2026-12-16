@@ -344,6 +344,12 @@ def check_allowed(db: Session, activity: str, user, params: dict, model: dict = 
     return True, None
 
 
+def course_of(db: Session, user, activity: str, params: dict, model: dict = MODEL) -> int | None:
+    """The course an activity with these parameters belongs to."""
+    ctx = Context(db, user, activity, params, model)
+    return ctx.course.id if ctx.course else None
+
+
 def recommend_next(st: StudentState, model: dict = MODEL) -> dict:
     """Baseline recommendation: the first rule from the model that matches the state."""
     for rule in model["recommendation"]:
