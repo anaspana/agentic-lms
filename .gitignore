@@ -21,3 +21,8 @@ build/
 .vscode/
 .DS_Store
 Thumbs.db
+# but keep the example settings
+!.env.example
+
+# cached model answers (backend/llm_cache.sqlite)
+*.sqlite

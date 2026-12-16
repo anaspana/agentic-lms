@@ -101,3 +101,4 @@ button.secondary, .button.secondary { background: var(--panel); color: var(--acc
 .auto-steps li.s-error { color: var(--error); }
 .auto-steps li.s-cancelled { text-decoration: line-through; }
 .auto-confirm { border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.rec-why { font-size: 0.9rem; margin-top: 0.2rem; font-style: italic; }

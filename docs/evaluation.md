@@ -41,6 +41,7 @@ Templates fall into three categories:
 | structural | the answer follows from the structure of the course state alone | get it right |
 | content | the answer depends on what a text says or on how close a deadline is | get it wrong |
 | control | looks like a content case, but the structural answer is the right one | get it right |
+| relational | the answer follows from relations between items (a lesson builds on another, an assignment needs a lesson) | get it wrong |
 
 Control cases matter: without them an agent could score well on content cases just by always
 deviating from the obvious answer.
@@ -71,8 +72,13 @@ deviating from the obvious answer.
 | `registration_closing_vs_material` | content | register, because registration closes within a day and the new lesson can wait |
 | `registration_far_vs_material` | control | download the new lesson, registration is open for several more days |
 
-The six exam templates were added with the exam process. They come last in the generator, so the
-first 60 scenarios of each set are exactly the ones from before.
+| `needed_lesson_through_prerequisite` | relational | download the lesson the urgent assignment needs only through another lesson (the text names a lesson the student has; that lesson builds on one they skipped) |
+| `prerequisites_in_place` | relational | submit, because everything the assignment needs, directly and through other lessons, is downloaded; a skipped lesson is unrelated |
+
+The six exam templates were added with the exam process and the two relational ones with the agent. New
+templates come last in the generator, so earlier scenarios keep their content and labels. Scenarios can also
+carry relations: `requires` on a lesson (it builds on another) and `needs` on an assignment (the structured
+version of what its description says).
 
 "Urgent" means the deadline is less than 24 hours away.
 
@@ -80,8 +86,8 @@ first 60 scenarios of each set are exactly the ones from before.
 
 | Set | File | Scenarios | Use |
 |---|---|---|---|
-| dev | `backend/evaluation/data/dev.jsonl` | 84 (4 per template) | building and tuning the agent |
-| test | `backend/evaluation/data/test.jsonl` | 84 (4 per template) | final numbers only |
+| dev | `backend/evaluation/data/dev.jsonl` | 92 (4 per template) | building and tuning the agent |
+| test | `backend/evaluation/data/test.jsonl` | 92 (4 per template) | final numbers only |
 
 The sets use different random seeds and, for every text (announcements, assignment descriptions),
 **different wording**. An agent tuned on dev therefore meets phrasings in test it has never seen.
@@ -97,23 +103,77 @@ what the generator produces, so the data cannot drift from the code.
 
 Results are reported overall, per category and per template.
 
-## Baseline results (variant 0)
+## Variants
 
-```
-python -m evaluation.run --dataset evaluation/data/test.jsonl
+| Variant | Name | What decides |
+|---|---|---|
+| 0 | `baseline` | the rule order from the process model |
+| 0b | `baseline-deadline` | the same, but anything due within 24 hours first |
+| ablation | `agent-flat` | the LLM agent with a flat context from the database: items, texts and history, no relations, no inferences, no process description |
+| full system | `agent-graph` | the same agent with the context read from the knowledge graph: relations, what the reasoner infers, and the process description from the ontology |
+
+Both agent variants get the same guidelines and the same candidates (the actions the process model allows),
+so the only difference is the context. This is an ablation study: the semantic layer is part of the system and
+cannot be turned off in the app, but in the experiment the same agent is run without it to measure what it adds.
+
+```bash
+cd backend
+python -m evaluation.run --recommender baseline --dataset evaluation/data/test.jsonl
+python -m evaluation.run --recommender baseline-deadline --dataset evaluation/data/test.jsonl
+python -m evaluation.run --recommender agent-graph --limit 1                       # a quick check: 1 per template
+python -m evaluation.run --recommender agent-graph --dataset evaluation/data/test.jsonl --out results/graph.json
+python -m evaluation.run --recommender agent-flat  --dataset evaluation/data/test.jsonl --out results/flat.json
 ```
 
-| | n | accuracy | activity accuracy | invalid |
+The agents use the model set in `backend/.env` (see `backend/.env.example`). Every answer is cached in
+`backend/llm_cache.sqlite`, so an interrupted run continues where it stopped and a finished one can be repeated
+for free. `--repeats k` asks every scenario k times with different seeds and adds **pass^k** (the share of
+scenarios answered correctly every time) to the report; use it with `LLM_TEMPERATURE` above 0.
+
+Besides accuracy the report counts **fallbacks**: answers the agent could not give (model error, or a choice
+that is not a candidate) where the rule answered instead.
+
+## Results of the rules (test set)
+
+| | n | baseline | baseline-deadline |
+|---|---|---|---|
+| overall | 92 | 0.70 | 0.83 |
+| structural | 52 | 1.00 | 1.00 |
+| content | 20 | 0.00 | 0.60 |
+| control | 12 | 1.00 | 0.67 |
+| relational | 8 | 0.00 | 0.50 |
+
+Dev gives the same numbers. A deadline check alone gets the urgent cases right, so content accuracy rises from
+0 to 0.60, but it loses a control case: when an unread announcement changes how the urgent assignment is
+submitted, reading it comes first, and only reading the text shows that. Neither rule finds a lesson that is
+needed only through another lesson (`needed_lesson_through_prerequisite`).
+
+## Results of the agent
+
+Full runs on the test set are still to come. The tables go here, per model: accuracy per category for
+`agent-graph` and `agent-flat`, fallbacks, and pass^k.
+
+**First check** (dev set, one scenario per template, `agent-graph`, Gemma 4 E4B through Ollama on a laptop
+CPU, thinking on, before the prompt was compacted):
+
+| | n | accuracy | fallbacks | invalid |
 |---|---|---|---|---|
-| overall | 84 | 0.76 | 0.81 | 0 |
-| structural | 52 | 1.00 | 1.00 | 0 |
-| content | 20 | 0.00 | 0.20 | 0 |
-| control | 12 | 1.00 | 1.00 | 0 |
+| overall | 23 | 0.87 | 0 | 0 |
+| structural | 13 | 0.92 | 0 | 0 |
+| content | 5 | 0.80 | 0 | 0 |
+| control | 3 | 0.67 | 0 | 0 |
+| relational | 2 | 1.00 | 0 | 0 |
 
-Dev gives the same numbers. The rule is perfect where only structure matters and fails every case where
-text or urgency matters. Its 0.20 activity accuracy on content cases comes from `assignment_needs_lesson`:
-it does recommend a download, but of the wrong lesson. This gap is what the LLM agent variants have to close,
-without losing the structural and control cases.
+The model always answered in the required form and never picked an action the process forbids. It solved both
+relational scenarios, which neither rule solves, and missed `idle`, `corrected_lesson` and
+`registration_far_vs_material`. One scenario per template is too few to draw conclusions; it shows the setup
+works end to end. One answer took about 160 seconds, mostly because the model reasons at length before
+answering. Thinking is now off by default (`LLM_THINK`), and the prompt is compact JSON.
+
+What to look for:
+- `agent-graph` against `agent-flat` on **relational** scenarios: what the knowledge graph adds
+- both agents against `baseline-deadline` on **content** scenarios: what reading the text adds
+- **structural** and **control**: the agent must not lose what the rules already get right
 
 ## Known limitations
 

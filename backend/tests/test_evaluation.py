@@ -65,6 +65,7 @@ def test_baseline_fails_exactly_on_content_cases(dev):
     assert cats["structural"]["accuracy"] == 1.0
     assert cats["control"]["accuracy"] == 1.0
     assert cats["content"]["accuracy"] == 0.0
+    assert cats["relational"]["accuracy"] == 0.0
     assert summary["overall"]["invalid"] == 0
 
 
