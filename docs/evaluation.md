@@ -150,8 +150,25 @@ needed only through another lesson (`needed_lesson_through_prerequisite`).
 
 ## Results of the agent
 
-Not measured yet: the runs need the model on the author's computer. The tables go here, per model:
-accuracy per category for `agent-graph` and `agent-flat`, fallbacks, and pass^k on the test set.
+Full runs on the test set are still to come. The tables go here, per model: accuracy per category for
+`agent-graph` and `agent-flat`, fallbacks, and pass^k.
+
+**First check** (dev set, one scenario per template, `agent-graph`, Gemma 4 E4B through Ollama on a laptop
+CPU, thinking on, before the prompt was compacted):
+
+| | n | accuracy | fallbacks | invalid |
+|---|---|---|---|---|
+| overall | 23 | 0.87 | 0 | 0 |
+| structural | 13 | 0.92 | 0 | 0 |
+| content | 5 | 0.80 | 0 | 0 |
+| control | 3 | 0.67 | 0 | 0 |
+| relational | 2 | 1.00 | 0 | 0 |
+
+The model always answered in the required form and never picked an action the process forbids. It solved both
+relational scenarios, which neither rule solves, and missed `idle`, `corrected_lesson` and
+`registration_far_vs_material`. One scenario per template is too few to draw conclusions; it shows the setup
+works end to end. One answer took about 160 seconds, mostly because the model reasons at length before
+answering. Thinking is now off by default (`LLM_THINK`), and the prompt is compact JSON.
 
 What to look for:
 - `agent-graph` against `agent-flat` on **relational** scenarios: what the knowledge graph adds
