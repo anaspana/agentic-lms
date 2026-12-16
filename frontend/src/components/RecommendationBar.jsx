@@ -10,9 +10,10 @@ import { useLoad } from '../hooks.js'
 export default function RecommendationBar() {
   const t = useT()
   const { start, running, mode, setMode } = useAutomator()
-  const { data } = useLoad(() => api('/next'), [])
+  const { data, loading } = useLoad(() => api('/next'), [])
   const top = data?.top
-  if (!top) return null
+  // a local model can take a while to decide; say so instead of showing nothing
+  if (!top) return loading ? <div className="rec rec-idle">Agent razmatra sledeći korak…</div> : null
 
   if (!top.intent) {
     return <div className="rec rec-idle">{t(top.reason)}</div>
@@ -21,6 +22,7 @@ export default function RecommendationBar() {
     <div className="rec" data-intent={top.intent}>
       <div>
         <strong>Predlog:</strong> {t(top.reason)}
+        {top.explanation && <div className="rec-why">{top.explanation}</div>}
         <div className="rec-detail">
           {top.course_title}
           {aboutText(top.about) && <> · {aboutText(top.about)}</>}

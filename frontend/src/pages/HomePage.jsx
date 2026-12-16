@@ -30,6 +30,7 @@ export default function HomePage() {
           <li key={r.course_id}>
             <Link to={`/courses/${r.course_id}`}><strong>{r.course_title}</strong></Link>
             <span>{t(r.reason)}</span>
+            {r.explanation && <span className="rec-why">{r.explanation}</span>}
             {aboutText(r.about) && <span className="muted">{aboutText(r.about)}</span>}
             {r.deadline && <span className="muted">rok {formatDate(r.deadline)}</span>}
             {r.route && (

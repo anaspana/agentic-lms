@@ -26,7 +26,9 @@ from .models import (
     User,
 )
 from .process_model import MODEL, build_state
-from .recommendation import for_course, for_user
+from .recommendation import baseline, for_course, for_user
+from agent.agent import recommender
+from agent.llm import from_env
 from semantic.context import course_context
 from semantic.events import events_graph, xapi_statements
 
@@ -44,6 +46,18 @@ app.add_middleware(
 
 # Declared as a security scheme so /docs shows the Authorize button.
 bearer = HTTPBearer(auto_error=False)
+
+_agent = None
+
+
+def active_recommender():
+    """The LLM agent over the knowledge graph when backend/.env sets LLM_PROVIDER, else the rule.
+    The agent falls back to the rule by itself if the model fails."""
+    global _agent
+    if _agent is None:
+        llm = from_env()
+        _agent = recommender(llm, "graph") if llm else baseline
+    return _agent
 
 
 def current_user(
@@ -185,10 +199,10 @@ def course_state(course_id: int, user: User = Depends(current_user), db: Session
 
 @app.get("/api/courses/{course_id}/next")
 def next_action(course_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """General recommendation for one course (baseline rule for now, the agent later)."""
+    """General recommendation for one course, from the agent if a model is configured."""
     if db.get(Course, course_id) is None:
         raise HTTPException(404, {"code": Code.COURSE_NOT_FOUND})
-    return for_course(db, user.id, course_id)
+    return for_course(db, user.id, course_id, active_recommender())
 
 
 @app.get("/api/courses/{course_id}/context")
@@ -202,7 +216,7 @@ def course_knowledge(course_id: int, user: User = Depends(current_user), db: Ses
 @app.get("/api/next")
 def next_for_user(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """What to do next across all enrolled courses: the most important one first, then each course."""
-    return for_user(db, user.id)
+    return for_user(db, user.id, active_recommender())
 
 
 @app.get("/api/events/xapi")

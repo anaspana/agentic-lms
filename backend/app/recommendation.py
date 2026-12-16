@@ -34,7 +34,8 @@ def baseline(db: Session, user_id: int, course_id: int) -> dict:
 def describe(db: Session, rec: dict, course: Course, model: dict = MODEL) -> dict:
     """Turns {activity, params, reason} into a general recommendation for one course."""
     out = {"course_id": course.id, "course_title": course.title,
-           "intent": rec["activity"], "reason": rec["reason"]}
+           "intent": rec["activity"], "reason": rec["reason"],
+           "explanation": rec.get("explanation"), "source": rec.get("source", "rule")}
     if rec["activity"] is None:
         return {**out, "mutating": False, "about": None, "target": {}, "route": None,
                 "list_route": None, "deadline": None}
@@ -78,6 +79,7 @@ def for_user(db: Session, user_id: int, recommender=baseline) -> dict:
     active = sorted((r for r in per_course if r["intent"]), key=_priority)
     top = active[0] if active else {
         "course_id": None, "course_title": None, "intent": None, "reason": MODEL["idle_reason"],
+        "explanation": None, "source": "rule",
         "mutating": False, "about": None, "target": {}, "route": None, "list_route": None,
         "deadline": None,
     }
