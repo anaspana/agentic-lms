@@ -7,6 +7,8 @@ A prototype Learning Management System in which an AI agent recommends and, with
 ## Structure
 
 - `docs/architecture.md` – the whole system, one recommendation end to end, why the semantic layer is at its core
+- `backend/agent/mcp_server.py` – MCP server: the user's forms as MCP tools
+- `backend/app/agent_routes.py` – how an agent acts for a user: reading at once, changes as proposals the user confirms
 - `backend/agent/` – the LLM agent: model access with a cache (`llm.py`), allowed actions (`candidates.py`), the agent (`agent.py`), the flat context for the ablation (`flat_context.py`)
 
 - `docs/process_model.md` – process model explained (states, activities, preconditions, recommendation rule)
@@ -67,6 +69,31 @@ Without a model the app recommends with the rule from the process model. To use 
 
 Answers are cached in `backend/llm_cache.sqlite`. `backend/.env` and the cache are not committed.
 
+## MCP server
+
+The forms are also MCP tools, for any MCP client (for example Claude Desktop, or the MCP Inspector:
+`npx @modelcontextprotocol/inspector`). The backend must be running. The server logs in as one user:
+
+```json
+{
+  "mcpServers": {
+    "agentic-lms": {
+      "command": "python",
+      "args": ["-m", "agent.mcp_server"],
+      "env": {
+        "PYTHONPATH": "C:/path/to/agentic-lms/backend",
+        "LMS_URL": "http://localhost:8000",
+        "LMS_EMAIL": "ana@lms.test",
+        "LMS_PASSWORD": "test"
+      }
+    }
+  }
+}
+```
+
+Reading tools run at once; anything that changes data appears in the app under "Agent predlaže" and runs only
+when the user confirms it there.
+
 ## Key endpoints
 
 | Endpoint | Purpose |
@@ -77,6 +104,9 @@ Answers are cached in `backend/llm_cache.sqlite`. `backend/.env` and the cache a
 | `GET /api/courses/{id}/state` | derived state of the student in a course |
 | `GET /api/courses/{id}/next` | general recommendation for one course: intent, reason code, object description, exact target and pages |
 | `GET /api/courses/{id}/context` | what the agent knows about the student in this course, read from the knowledge graph |
+| `POST /api/agent/actions` | an agent asks to do something for the user: reading runs at once, changes become proposals |
+| `GET /api/agent/pending` | proposals waiting for the user's confirmation |
+| `POST /api/agent/pending/{id}/cancel` | reject a proposal (confirming is submitting the form with `pending_id`) |
 | `GET /api/next` | recommendation across all enrolled courses (`top`) and per course |
 | `GET /api/events` | the user's event log |
 | `GET /api/events/xapi` | the user's event log as xAPI statements |
@@ -97,6 +127,6 @@ Errors come back as `{"detail": {"code": "DEADLINE_PASSED"}}`, with extra data w
 6. ~~Front-end automator that visibly carries out a recommendation~~ done, see `docs/frontend.md`; event log exported as PROV-O and xAPI
 7. ~~Semantic layer: process ontology from the YAML, SHACL, competency questions, knowledge graph with reasoning~~ done, see `docs/semantic.md`
 8. ~~LLM agent over the knowledge graph, with the ablation in the evaluation~~ done; measurements with a real model next
-9. MCP server: forms as MCP tools, and "the user says what they want"
+9. ~~MCP server: forms as MCP tools, changes confirmed by the user in the app~~ done; "the user says what they want" next
 10. External sources (exam dates) and reminders
 11. Evaluation runs and results

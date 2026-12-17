@@ -14,6 +14,7 @@ semantic layer (Semantic Web). The semantic layer is not a separate part: it is 
 | Agent | an LLM that picks the next step from the actions the process allows, given the context read from the graph with SPARQL | `backend/agent/`, `backend/semantic/context.py` |
 | Recommendation | turns the choice into a general recommendation (intent, object description, pages, deadline, explanation) | `backend/app/recommendation.py` |
 | Front end and automator | pages built from form descriptions; the automator carries a recommendation out visibly, asking before anything that changes data | `frontend/src` |
+| MCP server | the user's forms as MCP tools for any MCP client, built from the form descriptions; changes wait for the user's confirmation in the app | `backend/agent/mcp_server.py`, `backend/app/agent_routes.py` |
 | Event log out | every action as PROV-O (with delegation when the agent acted) and as xAPI | `backend/semantic/events.py` |
 
 ## One recommendation, end to end
@@ -39,6 +40,24 @@ semantic layer (Semantic Web). The semantic layer is not a separate part: it is 
 
 Without a configured model the backend skips steps 2 to 5 and the rule from the process model recommends,
 so the app works without any language model.
+
+## An agent outside the app (MCP)
+
+`backend/agent/mcp_server.py` is an MCP server logged in as one user. Its tools are the user's forms: name,
+purpose and input schema come from `GET /api/forms`, so a new form is a new tool without touching the server.
+Three read tools give the agent the recommended next step and the knowledge graph's view of a course.
+
+Every tool call goes to `POST /api/agent/actions`, where the process rules are checked first:
+
+- an action that only reads runs at once, as the agent, and is logged with `actor: agent`
+- an action that changes data becomes a **pending proposal** (`pending_actions`). The user sees it in the app
+  with the agent's explanation. "Izvrši" hands it to the automator, which opens the page, fills the form
+  visibly and asks for confirmation; only the confirmed submission runs it, once, and only if it is exactly
+  the proposed action. "Odbij" drops it.
+
+So an agent anywhere can act in the LMS, and the user still sees and approves every change, in the same way
+as for the app's own recommendations. A user can be logged in from the app and from an MCP client at the same
+time (`sessions`).
 
 ## Why the semantic layer is in the middle
 

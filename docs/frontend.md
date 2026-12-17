@@ -92,6 +92,13 @@ without changes.
 `frontend/e2e/automator_e2e.py` tests this in a real browser (Playwright): exact pages, finding by
 description, one cancelled and several confirmed actions, and the event log at the end.
 
+## Proposals from an agent outside the app
+
+`src/components/PendingProposals.jsx` lists the actions an MCP client proposed that change data
+(`GET /api/agent/pending`, checked every 10 seconds). "Izvrši" gives the proposal to the automator, which treats
+it like a recommendation and submits it with the proposal's id, so the backend marks it as confirmed.
+"Odbij" cancels it. `frontend/e2e/mcp_e2e.py` tests this in a browser.
+
 ## Notes
 
 - The token is kept in `localStorage`, so a refresh does not log the user out.
