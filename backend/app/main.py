@@ -29,7 +29,7 @@ from .models import (
 )
 from .process_model import MODEL, build_state
 from .recommendation import baseline, for_course, for_user
-from agent.agent import recommender
+from agent.agent import live_recommender
 from agent.llm import from_env
 from semantic.context import course_context
 from semantic.events import events_graph, xapi_statements
@@ -54,11 +54,12 @@ _agent = None
 
 def active_recommender():
     """The LLM agent over the knowledge graph when backend/.env sets LLM_PROVIDER, else the rule.
-    The agent falls back to the rule by itself if the model fails."""
+    The agent never makes a request wait for the model (see LiveAgent) and falls back to the
+    rule by itself if the model fails."""
     global _agent
     if _agent is None:
         llm = from_env()
-        _agent = recommender(llm, "graph") if llm else baseline
+        _agent = live_recommender(llm, "graph") if llm else baseline
     return _agent
 
 
