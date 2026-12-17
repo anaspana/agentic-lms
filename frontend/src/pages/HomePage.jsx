@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
-import { api, formatDate } from '../api.js'
+import { formatDate } from '../api.js'
 import { aboutText } from '../describe.js'
 import { useAutomator } from '../automation/Automator.jsx'
 import { useSession, useT } from '../context.jsx'
-import { useLoad } from '../hooks.js'
+import { useNext } from '../hooks.js'
 import { Page } from './common.jsx'
 
 // Start page: the next step in each enrolled course.
@@ -11,7 +11,7 @@ export default function HomePage() {
   const { user } = useSession()
   const t = useT()
   const { start, running } = useAutomator()
-  const { data, loading, error } = useLoad(() => api('/next'), [])
+  const { data, loading, error } = useNext()
 
   if (user.role !== 'student') {
     return (
@@ -31,6 +31,7 @@ export default function HomePage() {
             <Link to={`/courses/${r.course_id}`}><strong>{r.course_title}</strong></Link>
             <span>{t(r.reason)}</span>
             {r.explanation && <span className="rec-why">{r.explanation}</span>}
+            {r.agent_pending && <span className="muted">agent još razmatra…</span>}
             {aboutText(r.about) && <span className="muted">{aboutText(r.about)}</span>}
             {r.deadline && <span className="muted">rok {formatDate(r.deadline)}</span>}
             {r.route && (
