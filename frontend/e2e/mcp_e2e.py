@@ -2,7 +2,8 @@
 
 Needs the backend and the front running on fresh demo data (see automator_e2e.py), and
 Playwright. Run from the repository root:
-    python frontend/e2e/mcp_e2e.py
+    python frontend/e2e/mcp_e2e.py             # the automator goes straight to the form
+    python frontend/e2e/mcp_e2e.py describe    # it finds the course by name on the course list
 
 An MCP client (the server in backend/agent/mcp_server.py, logged in as Ana) proposes to enroll
 her and then to open the welcome announcement. Opening an announcement only reads, so it would
@@ -24,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 from agent.mcp_server import Lms, build_server  # noqa: E402
 
 BACKEND, FRONT = "http://localhost:8000", "http://localhost:5173"
+MODE = sys.argv[1] if len(sys.argv) > 1 else "exact"
 
 
 def mcp_calls():
@@ -56,6 +58,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page()
+        page.add_init_script(f"localStorage.setItem('lms.automator.mode', '{MODE}')")
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(FRONT)
         page.click("text=Prijavi se")
@@ -67,7 +70,7 @@ def main():
         page.wait_for_selector(".auto-panel .ok")
         page.click(".auto-panel >> text=Zatvori")
         page.wait_for_selector(".proposals", state="detached")
-        print("app: proposal carried out by the automator and confirmed")
+        print(f"app: proposal carried out by the automator ({MODE}) and confirmed")
         browser.close()
 
     req = urllib.request.Request(f"{BACKEND}/api/events", headers={"Authorization": f"Bearer {token}"})
