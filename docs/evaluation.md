@@ -127,7 +127,8 @@ python -m evaluation.run --recommender agent-flat  --dataset evaluation/data/tes
 
 The agents use the model set in `backend/.env` (see `backend/.env.example`). Every answer is cached in
 `backend/llm_cache.sqlite`, so an interrupted run continues where it stopped and a finished one can be repeated
-for free. `--repeats k` asks every scenario k times with different seeds and adds **pass^k** (the share of
+for free. This works because times in the prompt are relative to now ("in 7 days"), like the times in the
+scenarios; with absolute times every run was a new prompt. `--repeats k` asks every scenario k times with different seeds and adds **pass^k** (the share of
 scenarios answered correctly every time) to the report; use it with `LLM_TEMPERATURE` above 0.
 
 Besides accuracy the report counts **fallbacks**: answers the agent could not give (model error, or a choice
@@ -168,7 +169,27 @@ The model always answered in the required form and never picked an action the pr
 relational scenarios, which neither rule solves, and missed `idle`, `corrected_lesson` and
 `registration_far_vs_material`. One scenario per template is too few to draw conclusions; it shows the setup
 works end to end. One answer took about 160 seconds, mostly because the model reasons at length before
-answering. Thinking is now off by default (`LLM_THINK`), and the prompt is compact JSON.
+answering.
+
+**Thinking on and off** (same set, same model, compact prompt with relative times, only `LLM_THINK` changed):
+
+| | thinking off | thinking on |
+|---|---|---|
+| overall | 0.70 | 0.96 |
+| structural (13) | 0.77 | 1.00 |
+| content (5) | 0.40 | 0.80 |
+| control (3) | 1.00 | 1.00 |
+| relational (2) | 0.50 | 1.00 |
+| time per answer | about 30 s | about 100 to 350 s |
+
+Without thinking the model misses exactly the scenarios where two facts have to be put together (a near deadline
+and a lesson the assignment needs, a closing registration and a new lesson), and some explanations contradict
+themselves ("all lessons are downloaded, so download lesson 4"). With thinking only `corrected_lesson` is
+missed: the model does not act on the announcement that lesson 1 was corrected. One scenario was counted invalid
+although the answer was right: the laptop slept during the run (one answer "took" 20 hours), and by the time
+the answer was checked the registration window in the scenario had closed. So the choice is between accuracy
+and time. In the app the time matters less, because the agent decides in the background and the rule's
+recommendation is shown meanwhile, so thinking can stay on there.
 
 What to look for:
 - `agent-graph` against `agent-flat` on **relational** scenarios: what the knowledge graph adds

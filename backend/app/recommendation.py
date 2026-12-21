@@ -35,7 +35,8 @@ def describe(db: Session, rec: dict, course: Course, model: dict = MODEL) -> dic
     """Turns {activity, params, reason} into a general recommendation for one course."""
     out = {"course_id": course.id, "course_title": course.title,
            "intent": rec["activity"], "reason": rec["reason"],
-           "explanation": rec.get("explanation"), "source": rec.get("source", "rule")}
+           "explanation": rec.get("explanation"), "source": rec.get("source", "rule"),
+           "agent_pending": rec.get("agent_pending", False)}
     if rec["activity"] is None:
         return {**out, "mutating": False, "about": None, "target": {}, "route": None,
                 "list_route": None, "deadline": None}
@@ -79,8 +80,9 @@ def for_user(db: Session, user_id: int, recommender=baseline) -> dict:
     active = sorted((r for r in per_course if r["intent"]), key=_priority)
     top = active[0] if active else {
         "course_id": None, "course_title": None, "intent": None, "reason": MODEL["idle_reason"],
-        "explanation": None, "source": "rule",
+        "explanation": None, "source": "rule", "agent_pending": False,
         "mutating": False, "about": None, "target": {}, "route": None, "list_route": None,
         "deadline": None,
     }
-    return {"top": top, "per_course": per_course}
+    return {"top": top, "per_course": per_course,
+            "agent_pending": any(r["agent_pending"] for r in per_course)}

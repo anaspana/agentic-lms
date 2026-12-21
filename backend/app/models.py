@@ -13,7 +13,16 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(200), unique=True)
     password: Mapped[str] = mapped_column(String(200))  # prototype: no password hashing
     role: Mapped[str] = mapped_column(String(20))  # "student" | "teacher"
-    token: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+
+
+class Session(Base):
+    """One login. A user can have several at once: the app in a browser and an MCP client."""
+
+    __tablename__ = "sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Course(Base):
@@ -152,3 +161,20 @@ class AssignmentLesson(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     assignment_id: Mapped[int] = mapped_column(ForeignKey("assignments.id"), index=True)
     material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"))
+
+
+class PendingAction(Base):
+    """An action the agent proposed that changes data. It runs only when the user confirms it
+    in the app, where the automator fills the form in front of them."""
+
+    __tablename__ = "pending_actions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"))
+    activity: Mapped[str] = mapped_column(String(50))
+    params: Mapped[dict] = mapped_column(JSON)
+    explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(String(20))  # "ask" (chat in the app) | "mcp" (an MCP client)
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | confirmed | cancelled
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

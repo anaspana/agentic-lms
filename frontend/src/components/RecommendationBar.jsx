@@ -1,19 +1,18 @@
 import { Link } from 'react-router-dom'
 import { useAutomator } from '../automation/Automator.jsx'
-import { api, formatDate } from '../api.js'
+import { formatDate } from '../api.js'
 import { useT } from '../context.jsx'
 import { aboutText } from '../describe.js'
-import { useLoad } from '../hooks.js'
+import { useNext } from '../hooks.js'
 
 // Shows the most important next step across all courses (GET /api/next).
 // "Uradi umesto mene" hands it to the automator; "Otvori" just goes to the page.
 export default function RecommendationBar() {
   const t = useT()
   const { start, running, mode, setMode } = useAutomator()
-  const { data, loading } = useLoad(() => api('/next'), [])
+  const { data, loading } = useNext()
   const top = data?.top
-  // a local model can take a while to decide; say so instead of showing nothing
-  if (!top) return loading ? <div className="rec rec-idle">Agent razmatra sledeći korak…</div> : null
+  if (!top) return loading ? <div className="rec rec-idle">Učitavanje…</div> : null
 
   if (!top.intent) {
     return <div className="rec rec-idle">{t(top.reason)}</div>
@@ -23,6 +22,7 @@ export default function RecommendationBar() {
       <div>
         <strong>Predlog:</strong> {t(top.reason)}
         {top.explanation && <div className="rec-why">{top.explanation}</div>}
+        {data.agent_pending && <div className="rec-why muted">Predlog po pravilima; agent još razmatra…</div>}
         <div className="rec-detail">
           {top.course_title}
           {aboutText(top.about) && <> · {aboutText(top.about)}</>}

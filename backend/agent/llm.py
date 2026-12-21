@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -126,7 +127,11 @@ class AnthropicLLM:
 
 
 class CachedLLM:
-    """Wraps a model; the same request is answered from the cache the second time."""
+    """Wraps a model; the same request is answered from the cache the second time.
+
+    Safe to use from several threads: two requests for the same prompt at once ask the
+    model only once (the second waits for the first), and writes to SQLite take a lock.
+    """
 
     def __init__(self, inner, path: Path):
         self.inner, self.name, self.model = inner, inner.name, inner.model
@@ -135,26 +140,43 @@ class CachedLLM:
                         "seconds REAL, created TEXT)")
         self.hits = self.misses = 0
         self.last_seconds = 0.0
+        self._db_lock = threading.Lock()
+        self._key_locks: dict[str, threading.Lock] = {}
 
-    def _key(self, system, user, schema, sample) -> str:
+    def key(self, system, user, schema, sample=0) -> str:
         settings = getattr(self.inner, "settings", {})
         raw = json.dumps([self.name, self.model, settings, system, user, schema, sample], ensure_ascii=False)
         return hashlib.sha256(raw.encode()).hexdigest()
 
+    def _read(self, key):
+        with self._db_lock:
+            return self.db.execute("SELECT answer, seconds FROM answers WHERE key = ?", (key,)).fetchone()
+
+    def lookup(self, system: str, user: str, schema: dict, sample: int = 0) -> str | None:
+        """The cached answer, or None; never calls the model."""
+        row = self._read(self.key(system, user, schema, sample))
+        return row[0] if row else None
+
     def complete(self, system: str, user: str, schema: dict, sample: int = 0) -> str:
-        key = self._key(system, user, schema, sample)
-        row = self.db.execute("SELECT answer, seconds FROM answers WHERE key = ?", (key,)).fetchone()
-        if row:
-            self.hits += 1
-            self.last_seconds = row[1]
-            return row[0]
-        start = time.perf_counter()
-        answer = self.inner.complete(system, user, schema, sample)
-        self.last_seconds = time.perf_counter() - start
-        self.db.execute("INSERT INTO answers VALUES (?, ?, ?, datetime('now'))", (key, answer, self.last_seconds))
-        self.db.commit()
-        self.misses += 1
-        return answer
+        key = self.key(system, user, schema, sample)
+        with self._db_lock:
+            key_lock = self._key_locks.setdefault(key, threading.Lock())
+        with key_lock:
+            row = self._read(key)
+            if row:
+                self.hits += 1
+                self.last_seconds = row[1]
+                return row[0]
+            start = time.perf_counter()
+            answer = self.inner.complete(system, user, schema, sample)
+            self.last_seconds = time.perf_counter() - start
+            with self._db_lock:
+                self.db.execute("INSERT OR REPLACE INTO answers VALUES (?, ?, ?, datetime('now'))",
+                                (key, answer, self.last_seconds))
+                self.db.commit()
+                self._key_locks.pop(key, None)
+            self.misses += 1
+            return answer
 
 
 def from_env(cache: bool = True):

@@ -281,9 +281,9 @@ def _coerce(spec: FormSpec, params: dict) -> dict:
     return out
 
 
-def execute_form(db: Session, user, name: str, params: dict, actor: str = "user") -> dict:
-    """The single entry point for executing an action: validation -> process preconditions ->
-    handler -> event log entry. Used by both the UI (actor=user) and the agent (actor=agent)."""
+def check_form(db: Session, user, name: str, params: dict) -> dict:
+    """Everything execute_form checks, without doing anything. Returns the typed parameters.
+    The agent uses it to know at once whether an action it proposes would be allowed."""
     spec = FORMS.get(name)
     if spec is None:
         raise FormError(404, Code.UNKNOWN_FORM)
@@ -293,7 +293,14 @@ def execute_form(db: Session, user, name: str, params: dict, actor: str = "user"
     ok, code = check_allowed(db, name, user, p)
     if not ok:
         raise FormError(409, code)
-    out = spec.handler(db, user, p)
+    return p
+
+
+def execute_form(db: Session, user, name: str, params: dict, actor: str = "user") -> dict:
+    """The single entry point for executing an action: validation -> process preconditions ->
+    handler -> event log entry. Used by both the UI (actor=user) and the agent (actor=agent)."""
+    p = check_form(db, user, name, params)
+    out = FORMS[name].handler(db, user, p)
     db.add(Event(user_id=user.id, actor=actor, activity=name, course_id=out["course_id"],
                  object_type=out["object_type"], object_id=out["object_id"], ts=utcnow(),
                  payload={k: v.isoformat() if isinstance(v, datetime) else v

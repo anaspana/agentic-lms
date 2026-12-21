@@ -207,3 +207,75 @@ def test_repeats_report_pass_k():
 
     summary = summarize(run(scenarios, "agent-graph", repeats=2, llm=ScriptedLLM(answer)))
     assert "pass^2" in summary["overall"]
+
+
+# ---- the agent in the app: never waits for the model ----
+
+def test_cache_asks_the_model_once_for_two_requests_at_once(tmp_path):
+    import threading
+    import time
+
+    class Slow:
+        name, model, calls = "slow", "test", 0
+
+        def complete(self, system, user, schema, sample=0):
+            Slow.calls += 1
+            time.sleep(0.2)
+            return '{"choice": "none", "explanation": ""}'
+
+    llm = CachedLLM(Slow(), tmp_path / "cache.sqlite")
+    answers = []
+    threads = [threading.Thread(target=lambda: answers.append(llm.complete("s", "u", {}))) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert Slow.calls == 1 and len(answers) == 3
+    assert llm.lookup("s", "u", {}) is not None and llm.lookup("s", "other", {}) is None
+
+
+def test_live_agent_answers_with_the_rule_first_then_with_the_agent(db, tmp_path):
+    from agent.agent import LiveAgent
+
+    inner = ScriptedLLM(pick("read_announcement:announcement/1", "Pročitaj obaveštenje."))
+    live = LiveAgent(CachedLLM(inner, tmp_path / "cache.sqlite"))
+    first = live(db, ANA, 1)
+    assert first["source"] == "rule" and first["agent_pending"] is True
+    live.pool.shutdown(wait=True)  # let the background question finish
+    second = live(db, ANA, 1)
+    assert second["source"] == "agent" and not second.get("agent_pending")
+    assert second["explanation"] == "Pročitaj obaveštenje."
+    assert inner.calls == 1
+
+
+def test_live_agent_falls_back_once_when_the_model_is_down(db, tmp_path):
+    from agent.agent import LiveAgent
+
+    live = LiveAgent(CachedLLM(ScriptedLLM(lambda p: LLMError("LLM_UNREACHABLE")), tmp_path / "c.sqlite"))
+    assert live(db, ANA, 1)["agent_pending"] is True
+    live.pool.shutdown(wait=True)
+    rec = live(db, ANA, 1)
+    assert rec["source"] == "fallback" and rec["fallback_reason"] == "LLM_UNREACHABLE"
+
+
+def test_times_in_the_prompt_are_relative_and_rounded():
+    from datetime import datetime
+
+    from agent.agent import relative
+    now = datetime(2026, 12, 17, 12, 0, 0)
+    assert relative("2026-12-24T12:20:00Z", now) == "in 7 days"
+    assert relative("2026-12-17T17:10:00Z", now) == "in 5 hours"
+    assert relative("2026-12-16T11:00:00Z", now) == "25 hours ago"
+    assert relative("2026-12-17T12:10:00", now) == "now"
+
+
+def test_the_same_scenario_gives_the_same_prompt_twice():
+    # what makes the cache work: loading a scenario again must not change the prompt
+    from evaluation.loader import load
+    sc = json.loads((DATA_DIR / "dev.jsonl").read_text(encoding="utf-8").splitlines()[5])
+    prompts = []
+    for _ in range(2):
+        ld = load(sc)
+        prompts.append(build_prompt(ld.db, ld.student.id, ld.course_id, "graph",
+                                    candidates(ld.db, ld.student.id, ld.course_id)))
+    assert prompts[0] == prompts[1]

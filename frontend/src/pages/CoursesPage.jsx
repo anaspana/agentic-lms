@@ -12,7 +12,7 @@ export default function CoursesPage() {
     <Page title="Kursevi" loading={loading} error={error}>
       <ul className="list">
         {data?.map((c) => (
-          <li key={c.id} data-object="course" data-id={c.id}>
+          <li key={c.id} data-object="course" data-id={c.id} data-title={c.title}>
             <Link to={`/courses/${c.id}`}>{c.title}</Link>
             {user.role === 'student' && (
               <span className={c.enrolled ? 'tag' : 'tag tag-muted'}>{c.enrolled ? 'upisana' : 'nisi upisana'}</span>

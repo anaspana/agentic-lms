@@ -29,7 +29,7 @@ export default function FormView({ name, known = {}, submitLabel, onDone }) {
   const props = spec?.inputSchema.properties ?? {}
   const fields = Object.keys(props).filter((f) => !(f in known))
 
-  const send = async (actor) => {
+  const send = async (actor, pendingId = null) => {
     const params = { ...known }
     for (const f of fields) {
       const raw = valuesRef.current[f]
@@ -38,7 +38,7 @@ export default function FormView({ name, known = {}, submitLabel, onDone }) {
     }
     setStatus({ busy: true, error: null })
     try {
-      const res = await submitForm(name, params, actor)
+      const res = await submitForm(name, params, actor, pendingId)
       setStatus({ busy: false, error: null })
       setValues({})
       setShown({})
@@ -70,7 +70,7 @@ export default function FormView({ name, known = {}, submitLabel, onDone }) {
         }
       },
       hide: () => setShown({}),
-      submit: (actor) => sendRef.current(actor),
+      submit: (actor, pendingId) => sendRef.current(actor, pendingId),
     }
     registerForm(id, {
       name: spec.name,

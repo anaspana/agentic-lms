@@ -4,9 +4,11 @@ Each part comes from one SPARQL query in semantic/queries/context/. The result i
 plain data the agent gets in its prompt: what is in the course, what the student has
 done, and the relations between items (including the ones the reasoner inferred).
 """
+import threading
 from pathlib import Path
 
 from rdflib import Graph, Literal
+from rdflib.plugins.sparql import prepareQuery
 from sqlalchemy.orm import Session
 
 from .events import object_iri, person_iri
@@ -16,8 +18,17 @@ QUERIES = Path(__file__).resolve().parent / "queries" / "context"
 DATA_PREFIX = "https://anaspana.github.io/agentic-lms/data/"
 
 
+_prepared = {}
+_parse_lock = threading.Lock()
+
+
 def _query(g: Graph, name: str, bindings: dict):
-    return g.query((QUERIES / f"{name}.rq").read_text(encoding="utf-8"), initBindings=bindings)
+    # Each query is parsed once and kept. The parser (pyparsing) is not safe when two
+    # requests parse at the same time, which happened when the page asked twice at once.
+    with _parse_lock:
+        if name not in _prepared:
+            _prepared[name] = prepareQuery((QUERIES / f"{name}.rq").read_text(encoding="utf-8"))
+    return g.query(_prepared[name], initBindings=bindings)
 
 
 def _v(value):

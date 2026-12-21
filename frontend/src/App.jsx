@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import PendingProposals from './components/PendingProposals.jsx'
 import RecommendationBar from './components/RecommendationBar.jsx'
 import { useSession } from './context.jsx'
 import CoursePage from './pages/CoursePage.jsx'
@@ -31,7 +32,12 @@ export default function App() {
           </nav>
         )}
       </header>
-      {user?.role === 'student' && <RecommendationBar />}
+      {user?.role === 'student' && (
+        <>
+          <PendingProposals />
+          <RecommendationBar />
+        </>
+      )}
       <main>
         {!user ? <LoginPage /> : (
           <Routes>

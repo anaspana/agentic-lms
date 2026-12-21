@@ -132,7 +132,7 @@ export function AutomatorProvider({ children }) {
 
       current = 'submit'
       step('submit', 'active')
-      await form.handle.submit('agent')
+      await form.handle.submit('agent', rec.pending_id ?? null)
       step('submit', 'done')
       finish('done', 'Gotovo.')
     } catch (err) {
@@ -166,6 +166,7 @@ function Panel({ run, t, answer, close }) {
       </header>
       <p className="auto-what">
         {t(rec.reason)}
+        {rec.explanation && <span className="rec-why">{rec.explanation}</span>}
         <span className="muted">{rec.course_title}{aboutText(rec.about) && ` · ${aboutText(rec.about)}`}</span>
       </p>
       <ol className="auto-steps">

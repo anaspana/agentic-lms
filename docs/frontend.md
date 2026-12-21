@@ -57,13 +57,19 @@ has to fill.
 
 List pages mark every item with `data-object`, `data-id` and the attributes the model uses to describe it
 (e.g. `data-period-code="JANUARY_2027"` on an exam), so a general recommendation can be matched to an item
-without knowing its id.
+without knowing its id. `backend/tests/test_frontend_contract.py` checks that every list page carries at least
+one of the attributes the model lists under `describe`; the course list once had none, and enrolling by
+description stopped with "Agent nije pronašao objekat na stranici".
 
 ## Recommendation bar
 
 Students see the most important next step on every page (`GET /api/next`), with the course, what it is about
 and the deadline. "Uradi umesto mene" hands it to the automator; "Otvori" only goes to the page. The start
 page has the same two buttons for each course.
+
+The recommendation is there at once. While the local model is still deciding, the bar shows the rule's
+recommendation with "agent još razmatra…", and `useNext` (`src/hooks.js`) asks again every 4 seconds until
+the agent's answer and explanation arrive.
 
 ## Automator
 
@@ -91,6 +97,13 @@ without changes.
 
 `frontend/e2e/automator_e2e.py` tests this in a real browser (Playwright): exact pages, finding by
 description, one cancelled and several confirmed actions, and the event log at the end.
+
+## Proposals from an agent outside the app
+
+`src/components/PendingProposals.jsx` lists the actions an MCP client proposed that change data
+(`GET /api/agent/pending`, checked every 10 seconds). "Izvrši" gives the proposal to the automator, which treats
+it like a recommendation and submits it with the proposal's id, so the backend marks it as confirmed.
+"Odbij" cancels it. `frontend/e2e/mcp_e2e.py` tests this in a browser.
 
 ## Notes
 
