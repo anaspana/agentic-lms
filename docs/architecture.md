@@ -29,6 +29,12 @@ semantic layer (Semantic Web). The semantic layer is not a separate part: it is 
 5. The **agent** (a language model) picks one candidate, or none, and explains why in one or two Serbian
    sentences. If the model fails or answers with something that is not a candidate, the rule from the process
    model answers instead. The agent can never recommend something the process forbids.
+   Times in the prompt are relative and rounded ("in 7 days", "5 hours ago"), so the prompt stays the same
+   until something really changes and the cached answer is reused.
+   In the app the agent never makes a page wait for the model: if the model has not yet answered for this
+   situation, the rule's recommendation is shown at once, marked `agent_pending`, while a background thread
+   asks the model; the page asks again every few seconds and then shows the agent's choice
+   (`LiveAgent` in `backend/agent/agent.py`). The evaluation uses the agent that waits.
 6. The backend turns the choice into a **general recommendation**: what to do, the object described in words a
    person recognises (the January period, lesson 4), the exact page, the list page, the deadline.
 7. The front shows it. On "Uradi umesto mene" the **automator** opens the page (or finds the object on the list
